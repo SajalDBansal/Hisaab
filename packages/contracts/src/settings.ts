@@ -147,6 +147,34 @@ export const BrandingView = Branding.extend({ version: z.number().int() });
 export const OverdueSalesPolicy = z.enum(["off", "warn", "block"]);
 /** Stock control (doc 37, T37): what the minimum stock level does to a new sale. */
 export const StockPolicy = z.enum(["warn", "block"]);
+/** Optional modules a firm switches on (doc 37, Phase 3); all off by default. */
+export const FeatureKey = z.enum([
+  "godowns",
+  "serials",
+  "barcodes",
+  "manufacturing",
+  "jobWork",
+  "payroll",
+  "tcs",
+]);
+export const FirmFeatures = z.object({
+  godowns: z.boolean(),
+  serials: z.boolean(),
+  barcodes: z.boolean(),
+  manufacturing: z.boolean(),
+  jobWork: z.boolean(),
+  payroll: z.boolean(),
+  tcs: z.boolean(),
+});
+/** A change: only the switches sent are changed; an unknown switch is refused. */
+export const FirmFeaturesUpdate = FirmFeatures.partial().strict();
+export const FirmFeaturesView = z.object({
+  features: FirmFeatures,
+  version: z.number().int(),
+});
+export type FeatureKey = z.infer<typeof FeatureKey>;
+export type FirmFeaturesView = z.infer<typeof FirmFeaturesView>;
+
 export const SalesControls = z.object({
   overdueSales: OverdueSalesPolicy,
   // Optional: older apps send only the overdue policy; the saved one is kept.

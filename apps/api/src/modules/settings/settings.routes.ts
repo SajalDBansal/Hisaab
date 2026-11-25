@@ -5,6 +5,8 @@ import {
   InvoiceSettingsUpdate,
   InvoiceSettingsView,
   SalesControls,
+  FirmFeaturesUpdate,
+  FirmFeaturesView,
   SalesControlsView,
   TeamView,
   Role,
@@ -17,6 +19,7 @@ import { schema, type Db } from "@repo/backend/db/client";
 import { AppError } from "@repo/backend/lib/app-error";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
 import { loadBranding } from "@repo/backend/modules/branding/branding.repo";
+import { loadFirmFeatures } from "@repo/backend/modules/features/features.repo";
 import { loadSalesControls } from "@repo/backend/modules/salesControls/salesControls.repo";
 import { withFirmWrite } from "@repo/backend/lib/firm-write";
 import { expectedVersion } from "@repo/backend/modules/masters/shared";
@@ -76,6 +79,50 @@ export async function settingsRoutes(
       schema: { response: { 200: SalesControlsView } },
     },
     async (req) => loadSalesControls(db, req.firm.id),
+  );
+
+  // Optional modules (doc 37, Phase 3): every member reads them (screens depend
+  // on them); the owner and roles with the settings right change them.
+  typed.get(
+    "/settings/features",
+    {
+      preHandler: app.inFirm(),
+      schema: { response: { 200: FirmFeaturesView } },
+    },
+    async (req) => loadFirmFeatures(db, req.firm.id),
+  );
+
+  typed.put(
+    "/settings/features",
+    {
+      preHandler: app.inFirm("settings"),
+      schema: { body: FirmFeaturesUpdate, response: { 200: FirmFeaturesView } },
+    },
+    async (req) => {
+      const version = expectedVersion(req.headers["if-match"]);
+      return withFirmWrite(db, req.firm.id, async (tx) => {
+        const current = await loadFirmFeatures(tx, req.firm.id);
+        if (current.version !== version)
+          throw new AppError(
+            "EDITED_ELSEWHERE",
+            "Someone changed the features. Reload and try again.",
+            409,
+          );
+        const features = { ...current.features, ...req.body };
+        await tx
+          .insert(schema.firmFeatures)
+          .values({ firmId: req.firm.id, features })
+          .onConflictDoUpdate({
+            target: schema.firmFeatures.firmId,
+            set: {
+              features,
+              version: sql`${schema.firmFeatures.version} + 1`,
+              updatedAt: new Date(),
+            },
+          });
+        return loadFirmFeatures(tx, req.firm.id);
+      });
+    },
   );
 
   typed.put(

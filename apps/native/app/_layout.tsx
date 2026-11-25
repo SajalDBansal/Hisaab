@@ -46,6 +46,7 @@ const CREATE_SCREENS: [string, Permission[] | null][] = [
   ["recurring/new", ["sales", "purchase", "payments", "accounts"]],
   ["settings/charges", ["settings"]],
   ["settings/stock", ["settings"]],
+  ["settings/features", ["settings"]],
   ["settings/invite", ["team"]],
   ["settings/transfer", ["team"]],
   ["firms", null],

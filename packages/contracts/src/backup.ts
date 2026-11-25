@@ -117,6 +117,12 @@ export const BackupRows = {
     logo: z.string().max(200_000).nullable(),
     signature: z.string().max(200_000).nullable(),
   }),
+  // Optional modules (doc 37, Phase 3): { godowns: true, ... }
+  firmFeatures: z.strictObject({
+    ...firm,
+    ...stamps,
+    features: z.record(z.string(), z.boolean()),
+  }),
   // Credit control (doc 37, T11)
   salesControls: z.strictObject({
     ...firm,
@@ -589,6 +595,8 @@ export const FirmExportData = z.strictObject({
   firmBranding: BackupRows.firmBranding.nullable(),
   // Optional: version 5 files made before credit control have none (default "warn").
   salesControls: BackupRows.salesControls.nullable().optional(),
+  // Optional: version 5 files made before Features have none (all modules off).
+  firmFeatures: BackupRows.firmFeatures.nullable().optional(),
   // Optional: version 5 files made before firm security have none (nothing required).
   firmSecurity: BackupRows.firmSecurity.nullable().optional(),
   parties: rows(BackupRows.parties),
@@ -696,6 +704,7 @@ const LegacyDataV4 = FirmExportData.extend({
   firmBranding: true,
   customRoles: true,
   salesControls: true,
+  firmFeatures: true,
   firmSecurity: true,
   approvalControls: true,
   recurringSchedules: true,

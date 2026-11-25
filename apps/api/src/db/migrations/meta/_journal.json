@@ -330,6 +330,13 @@
       "when": 1795603610545,
       "tag": "0046_salespersons_price_lists_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795625858762,
+      "tag": "0047_firm_features",
+      "breakpoints": true
     }
   ]
 }

@@ -177,6 +177,13 @@ export function readServices({ request, pages }: Client) {
           body,
           headers: matchVersion(version ?? 0),
         }),
+      features: () => request("/settings/features", c.FirmFeaturesView),
+      updateFeatures: (body, version?: number) =>
+        request("/settings/features", c.FirmFeaturesView, {
+          method: "PUT",
+          body,
+          headers: matchVersion(version ?? 0),
+        }),
       salesControls: () =>
         request("/settings/sales-controls", c.SalesControlsView),
       updateSalesControls: (body, version?: number) =>

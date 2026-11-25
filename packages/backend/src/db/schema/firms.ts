@@ -150,6 +150,17 @@ export const salesControls = pgTable("sales_controls", {
   ...stamps,
 });
 
+// Optional modules (doc 37, Phase 3): { godowns: true, ... }. A JSON object so a
+// new module needs no migration; missing keys are off.
+export const firmFeatures = pgTable("firm_features", {
+  firmId: firmKey(),
+  features: jsonb("features")
+    .$type<Record<string, boolean>>()
+    .notNull()
+    .default({}),
+  ...stamps,
+});
+
 // Firm security (doc 37, T58): the owner can require two-factor sign-in from
 // every member. Without a row nothing is required.
 export const firmSecurity = pgTable("firm_security", {

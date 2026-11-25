@@ -214,6 +214,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "settings",
       },
       {
+        title: "Features",
+        note: "Switch on godowns, serial numbers, manufacturing, payroll…",
+        icon: "toggle-right",
+        href: "/settings/features",
+        needs: "settings",
+      },
+      {
         title: "Stock control",
         note: "Minimum stock on new sales; whether challans move stock",
         icon: "package",

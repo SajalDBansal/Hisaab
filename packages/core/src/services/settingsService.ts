@@ -8,6 +8,7 @@ import {
   transferOwnership,
 } from "../mock/db";
 import { clone, delay, getDb } from "./client";
+import { firmFeatures, type FirmFeatures } from "../features";
 import {
   DEFAULT_STOCK_POLICY,
   type StockPolicy,
@@ -19,6 +20,12 @@ import {
 } from "../accounting/creditControl";
 
 /** Credit control (doc 37, T11), with the saved version. */
+/** Optional modules (doc 37, Phase 3), with the saved version. */
+export interface FirmFeaturesView {
+  features: FirmFeatures;
+  version: number;
+}
+
 export interface SalesControlsView {
   overdueSales: OverdueSalesPolicy;
   /** Stock control (doc 37, T37). */
@@ -99,6 +106,32 @@ export const settingsService = {
   },
 
   /** Credit control (doc 37, T11). Real API: GET /settings/sales-controls */
+  /** Optional modules. Real API: GET /settings/features */
+  async features(): Promise<FirmFeaturesView> {
+    await delay();
+    const saved = getDb().firmFeatures;
+    return clone({
+      features: firmFeatures(saved?.features),
+      version: saved?.version ?? 0,
+    });
+  },
+
+  /** Real API: PUT /settings/features with If-Match. */
+  async updateFeatures(
+    features: Partial<FirmFeatures>,
+    _version?: number,
+  ): Promise<FirmFeaturesView> {
+    void _version;
+    await delay();
+    const db = getDb();
+    const merged = firmFeatures({ ...db.firmFeatures?.features, ...features });
+    db.firmFeatures = {
+      features: merged,
+      version: (db.firmFeatures?.version ?? 0) + 1,
+    };
+    return clone({ features: merged, version: db.firmFeatures.version });
+  },
+
   async salesControls(): Promise<SalesControlsView> {
     await delay();
     const saved = getDb().salesControls;

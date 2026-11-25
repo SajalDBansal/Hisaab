@@ -37,6 +37,11 @@ export interface Db {
   customFieldDefs?: CustomFieldDef[];
   /** Logo and signature printed on documents (doc 37, T16); data:image URIs. */
   branding?: { logo: string | null; signature: string | null; version: number };
+  /** Optional modules switched on in Settings → Features (doc 37, Phase 3). */
+  firmFeatures?: {
+    features: Partial<Record<string, boolean>>;
+    version: number;
+  };
   /** Credit control (doc 37, T11): what overdue bills do to a new sale. */
   salesControls?: {
     overdueSales: OverdueSalesPolicy;

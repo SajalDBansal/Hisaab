@@ -45,6 +45,8 @@ import {
   registerRoles,
   type RoleDefinition,
   type OverdueSalesPolicy,
+  type FeatureKey,
+  type FirmFeatures,
   type SaleMarginInput,
   type StockPolicy,
 } from "@repo/core";
@@ -755,6 +757,30 @@ export function useSaveBranding() {
 }
 
 /** Credit control: what overdue bills do to a new sale (doc 37, T11). */
+/** Optional modules switched on for the firm (doc 37, Phase 3). */
+export function useFeatures() {
+  return useQuery({
+    queryKey: ["features"],
+    queryFn: (services) => services.settingsService.features(),
+  });
+}
+
+/** Is this optional module on? False while loading, so nothing flashes in. */
+export function useFeature(key: FeatureKey) {
+  return useFeatures().data?.features[key] ?? false;
+}
+
+export function useSaveFeatures() {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (
+      services,
+      args: { features: Partial<FirmFeatures>; version: number },
+    ) => services.settingsService.updateFeatures(args.features, args.version),
+    onSuccess: refreshAll,
+  });
+}
+
 export function useSalesControls() {
   return useQuery({
     queryKey: ["sales-controls"],
