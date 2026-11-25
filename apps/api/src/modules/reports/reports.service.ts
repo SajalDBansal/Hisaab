@@ -46,11 +46,14 @@ export const reportsService = {
     });
     // IP address and device only for roles with the audit right (doc 37, T55/T57).
     const auditOrigin = roleFlag(role, "viewAudit");
+    // Stock values only for roles that may see costs (doc 37, T50).
+    const costs = canSeeCosts(role);
     try {
       return buildReport(
         audit
           ? {
               ...b,
+              costs,
               auditOrigin,
               auditLog: b.auditLog.map((e) =>
                 auditOrigin
@@ -58,7 +61,7 @@ export const reportsService = {
                   : { ...e, ipAddress: undefined, device: undefined },
               ),
             }
-          : b,
+          : { ...b, costs },
         request,
       );
     } catch (error) {

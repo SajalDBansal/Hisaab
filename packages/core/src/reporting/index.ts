@@ -6,3 +6,5 @@ export * from "./stockLevels";
 export * from "./catalogReports";
 export * from "./xlsx";
 export * from "./audit";
+export * from "./cashFlow";
+export * from "./inventoryReports";

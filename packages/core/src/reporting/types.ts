@@ -60,6 +60,16 @@ export const REPORT_IDS = [
   // Salespersons (doc 37, T10)
   "sales-by-salesperson",
   "sales-orders-by-salesperson",
+  // Cash flow and reports pack 2 (doc 37, T52/T50)
+  "cash-flow",
+  "stock-valuation",
+  "group-stock",
+  "batch-stock",
+  "party-stock",
+  "top-selling-items",
+  "slow-moving",
+  "negative-stock",
+  "stock-journal",
 ] as const;
 
 export type ReportId = (typeof REPORT_IDS)[number];
@@ -284,7 +294,48 @@ export const REPORTS: Record<ReportId, ReportDefinition> = {
     category: "Orders",
     parties: true,
   },
+  "cash-flow": {
+    title: "Cash flow statement",
+    category: "Financial statements",
+  },
+  "stock-valuation": { title: "Inventory valuation", category: "Inventory" },
+  "group-stock": {
+    title: "Stock by group (in and out)",
+    category: "Inventory",
+    zeroBalances: true,
+  },
+  "batch-stock": {
+    title: "Batch-wise stock",
+    category: "Inventory",
+    asOf: true,
+  },
+  "party-stock": {
+    title: "Stock by party",
+    category: "Inventory",
+    parties: true,
+  },
+  "top-selling-items": {
+    title: "Highest selling items",
+    category: "Inventory",
+  },
+  "slow-moving": {
+    title: "Slow-moving items",
+    category: "Inventory",
+    zeroBalances: true,
+  },
+  "negative-stock": { title: "Negative stock", category: "Inventory" },
+  "stock-journal": {
+    title: "Stock journal summary",
+    category: "Inventory",
+  },
 };
+
+/** Reports built on stock cost: refused for roles that may not see costs. */
+export const COST_REPORTS: ReportId[] = [
+  "cash-flow",
+  "stock-valuation",
+  "group-stock",
+];
 
 export interface ReportRequest {
   tax?: TaxScope;
@@ -342,6 +393,8 @@ export type ReportBooks = Books & {
   auditLog?: AuditEntry[];
   /** The reader may see each change's IP address and device. */
   auditOrigin?: boolean;
+  /** False for roles that may not see purchase costs: value columns are left out. */
+  costs?: boolean;
 };
 
 export const ENTRY_LABELS: Record<VoucherType, string> = {

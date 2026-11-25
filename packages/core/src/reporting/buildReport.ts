@@ -27,6 +27,17 @@ import {
 import { MSME_MAX_DAYS, MSME_NO_AGREEMENT_DAYS } from "../accounting/msme";
 import { expiringItemsSection, stockLevelsSection } from "./stockLevels";
 import { refundsSection } from "./refunds";
+import { cashFlowSections } from "./cashFlow";
+import {
+  batchStockSection,
+  groupStockSection,
+  negativeStockSection,
+  partyStockSection,
+  slowMovingSection,
+  stockJournalSection,
+  stockValuationSection,
+  topSellingSection,
+} from "./inventoryReports";
 import {
   salesBySalespersonSection,
   salesOrdersBySalespersonSection,
@@ -39,6 +50,7 @@ import {
   type ReportRequest,
   type ReportSection,
   PARENT_GROUP_REPORTS,
+  COST_REPORTS,
 } from "./types";
 
 /** Reports that take a yearly interest rate. */
@@ -61,6 +73,10 @@ function validateRequest(books: ReportBooks, request: ReportRequest) {
       `These books begin on ${formatDate(books.firm.fyStart)}.`,
     );
   const definition = REPORTS[request.report];
+  if (books.costs === false && COST_REPORTS.includes(request.report))
+    throw new ReportInputError(
+      "This report shows stock at cost, which your role can't see.",
+    );
   if (request.interestRate !== undefined) {
     if (!RATE_REPORTS.includes(request.report))
       throw new ReportInputError(
@@ -183,6 +199,24 @@ function buildSections(
       return [salesBySalespersonSection(books, request)];
     case "sales-orders-by-salesperson":
       return [salesOrdersBySalespersonSection(books, request)];
+    case "cash-flow":
+      return cashFlowSections(books, request);
+    case "stock-valuation":
+      return [stockValuationSection(books, request)];
+    case "group-stock":
+      return [groupStockSection(books, request)];
+    case "batch-stock":
+      return [batchStockSection(books, request)];
+    case "party-stock":
+      return [partyStockSection(books, request)];
+    case "top-selling-items":
+      return [topSellingSection(books, request)];
+    case "slow-moving":
+      return [slowMovingSection(books, request)];
+    case "negative-stock":
+      return [negativeStockSection(books, request)];
+    case "stock-journal":
+      return [stockJournalSection(books, request)];
   }
 }
 
@@ -233,6 +267,38 @@ export function buildReport(
   if (request.report === "expiring-items")
     notes.push(
       "Stock lots still in hand with an expiry date from the purchase line (or the item's opening batch), valued at FIFO cost. Sales take the oldest purchase first, not the earliest expiry.",
+    );
+  if (request.report === "cash-flow")
+    notes.push(
+      "Indirect method: the period's net profit, plus non-cash charges booked against fixed assets (depreciation, write-offs), adjusted for changes in receivables, stock, payables, GST/TDS/TCS and other current balances. Fixed assets are investing; capital, drawings and loans are financing. Interest stays in operating. The total always equals the change in cash and bank, shown at the end.",
+    );
+  if (
+    ["stock-valuation", "group-stock", "batch-stock", "slow-moving"].includes(
+      request.report,
+    )
+  )
+    notes.push(
+      "Values are FIFO purchase-lot cost after discounts. In value is purchases, sales returns at their original cost and added value (landed cost, count surplus); out value is the cost of sales, purchase returns and stock losses. Services are not listed.",
+    );
+  if (request.report === "party-stock")
+    notes.push(
+      "Stock in is bought from suppliers or returned by customers; stock out is sold or returned to suppliers, including challans that hold stock. Bill value is the taxable value, net of returns.",
+    );
+  if (request.report === "top-selling-items")
+    notes.push(
+      "Net sales are taxable values less sales returns. Cost of sales is the FIFO cost frozen on each bill.",
+    );
+  if (request.report === "slow-moving")
+    notes.push(
+      "Items still in stock on the end date whose sales in the period were less than the stock in hand. Days without a sale count from the last sale, or from the oldest lot when there was none.",
+    );
+  if (request.report === "negative-stock")
+    notes.push(
+      "Stock replayed in date order from the opening quantity. Below zero means more was sold or issued than was bought; enter the missing purchase or opening stock.",
+    );
+  if (request.report === "stock-journal")
+    notes.push(
+      "Stock counts, damage and loss, landed cost and their reversals made from Stock adjustment.",
     );
   if (request.report === "refunds")
     notes.push(
