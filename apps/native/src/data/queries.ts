@@ -46,6 +46,7 @@ import {
   type RoleDefinition,
   type OverdueSalesPolicy,
   type FeatureKey,
+  type ChequeLayout,
   type FirmFeatures,
   type SaleMarginInput,
   type StockPolicy,
@@ -120,6 +121,18 @@ export function useCreateLedger() {
   const refresh = useRefreshAll();
   return useMutation({
     mutationFn: (s, input: Omit<Ledger, "id">) => s.ledgerService.create(input),
+    onSuccess: refresh,
+  });
+}
+
+/** Save a bank account's cheque layout (doc 37, T46); null resets it. */
+export function useSaveChequeLayout() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (
+      s,
+      args: { id: string; layout: ChequeLayout | null; version?: number },
+    ) => s.ledgerService.saveChequeLayout(args.id, args.layout, args.version),
     onSuccess: refresh,
   });
 }

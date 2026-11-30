@@ -32,6 +32,7 @@ import { LoanDirection, LoanStatus, LoanTerms } from "./loans";
 import { ImportApplyResult, ImportKind } from "./imports";
 import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
+import { ChequeLayout } from "./ledgers";
 import { InventoryAdjustment } from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
@@ -227,6 +228,8 @@ export const BackupRows = {
     shortName: Text,
     openingBalance: Paise,
     openingGstBalance: Paise.nullable(),
+    // Cheque layout (doc 37, T46); older exports have none.
+    chequeLayout: ChequeLayout.nullable().optional(),
     deletedAt: IsoDateTime.nullable(),
   }),
   openingAccounts: z.strictObject({

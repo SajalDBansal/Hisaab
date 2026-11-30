@@ -74,6 +74,8 @@ export {
 export * from "./print/voucherHtml";
 export * from "./print/messages";
 export * from "./print/upi";
+export * from "./print/cheque";
+export * from "./print/statementHtml";
 export { printService, type PrintableVoucher } from "./services/printService";
 export { type FirmRow } from "./services/firmService";
 export {

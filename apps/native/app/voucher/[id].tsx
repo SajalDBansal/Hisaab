@@ -331,6 +331,16 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
               ) : null}
             </>
           ) : null}
+          {v.type === "payment" &&
+          v.mode === "cheque" &&
+          v.status === "posted" ? (
+            <Button
+              label="Print cheque"
+              size="sm"
+              icon="printer"
+              onPress={() => router.push(`/print/${v.id}?cheque=1` as Href)}
+            />
+          ) : null}
           {isRecurringType(v.type) && !v.settlementKind ? (
             <Button
               label="Repeat"

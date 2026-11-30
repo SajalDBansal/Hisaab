@@ -1,3 +1,4 @@
+import type { ChequeLayout } from "./print/cheque";
 import type { ChallanType } from "./accounting/challans";
 import type { CustomFieldValues } from "./customFields";
 /**
@@ -328,6 +329,9 @@ export interface Ledger {
   shortName: string;
   openingBalance: Paise;
   openingGstBalance?: Paise;
+  /** Bank accounts: where each field prints on this bank's cheque leaf (doc 37, T46). */
+  chequeLayout?: ChequeLayout;
+  version?: number;
 }
 
 // ---------------------------------------------------------------------------

@@ -957,7 +957,7 @@ export function buildSeed(asOf: string = today()): Db {
     "JW/1182",
   );
   receive("c10", 35, "all", "cash", "cash");
-  pay("s3", 34, 30000, "bank", "sbi");
+  pay("s3", 34, 30000, "cheque", "sbi");
   purchase("s5", 33, [["i13", 160]], "KD/2388");
   sale(
     "c3",

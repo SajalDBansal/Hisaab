@@ -1085,6 +1085,7 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
     ledgers: data.ledgers.map((row) => ({
       ...row,
       openingGstBalance: row.openingGstBalance ?? undefined,
+      chequeLayout: row.chequeLayout ?? undefined,
     })),
   };
   for (const item of data.items)
@@ -1280,6 +1281,7 @@ function checkLoans(data: FirmExportData, vouchers: CoreVoucher[]) {
       const ledgers = data.ledgers.map((l) => ({
         ...l,
         openingGstBalance: l.openingGstBalance ?? undefined,
+        chequeLayout: l.chequeLayout ?? undefined,
       }));
       const amounts = repaymentAmounts(loan, voucher, ledgers);
       if (

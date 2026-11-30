@@ -99,26 +99,27 @@ export function cashFlow(
   const operating = [
     {
       label: "(Increase) / decrease in trade receivables",
-      amount: -groupChange("Sundry Debtors"),
+      amount: 0 - groupChange("Sundry Debtors"),
     },
-    { label: "(Increase) / decrease in inventory", amount: -stockChange },
+    { label: "(Increase) / decrease in inventory", amount: 0 - stockChange },
     {
       label:
         "(Increase) / decrease in loans, advances and other current assets",
-      amount: -groupChange("Loans & Advances (Asset)", "Other Current Assets"),
+      amount:
+        0 - groupChange("Loans & Advances (Asset)", "Other Current Assets"),
     },
     {
       label: "Increase / (decrease) in trade payables",
-      amount: -groupChange("Sundry Creditors"),
+      amount: 0 - groupChange("Sundry Creditors"),
     },
     {
       label: "Increase / (decrease) in GST, TDS, TCS and other duties",
-      amount: -groupChange("Duties & Taxes"),
+      amount: 0 - groupChange("Duties & Taxes"),
     },
     {
       label:
         "Increase / (decrease) in other current liabilities and provisions",
-      amount: -groupChange("Other Current Liabilities", "Provisions"),
+      amount: 0 - groupChange("Other Current Liabilities", "Provisions"),
     },
   ];
   const operatingTotal =
