@@ -221,6 +221,7 @@
       "name": "@repo/core",
       "version": "0.0.0",
       "dependencies": {
+        "fflate": "0.8.3",
         "qrcode-generator": "1.4.4",
       },
       "devDependencies": {

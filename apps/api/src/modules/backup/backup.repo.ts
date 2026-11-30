@@ -93,6 +93,10 @@ const excludedTables = new Set([
   "operation_receipts",
   // Installation cleanup belongs only in full database backups, never a cloned firm's export.
   "document_cleanup",
+  // Import logs are receipts of a run (doc 37, T44/T68): the entries they made are
+  // exported with their own history, and a restored firm's new ids would orphan them.
+  "entry_import_batches",
+  "entry_import_rows",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 
