@@ -97,6 +97,10 @@ const excludedTables = new Set([
   // exported with their own history, and a restored firm's new ids would orphan them.
   "entry_import_batches",
   "entry_import_rows",
+  // Statement lines are a copy of the bank's own file (doc 37, T45); what matching
+  // decided is exported as each entry's bank date. Re-upload after a restore.
+  "bank_statements",
+  "bank_statement_lines",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 

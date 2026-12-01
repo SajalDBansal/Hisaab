@@ -56,6 +56,7 @@ import { priceListRoutes } from "./modules/catalog/priceLists.routes";
 import { roleRoutes } from "./modules/roles/roles.routes";
 import { recurringRoutes } from "./modules/recurring/recurring.routes";
 import { entryImportRoutes } from "./modules/entryImports/entryImports.routes";
+import { bankStatementRoutes } from "./modules/bankStatements/bankStatements.routes";
 import { bookControlRoutes } from "./modules/settings/bookControls";
 import { openingAllocationRoutes } from "./modules/settings/openingAllocations";
 import { yearEndRoutes } from "./modules/settings/yearEnd";
@@ -212,6 +213,7 @@ export async function buildApp({
   await app.register(roleRoutes, { db, prefix: "/v1" });
   await app.register(recurringRoutes, { db, prefix: "/v1" });
   await app.register(entryImportRoutes, { db, prefix: "/v1" });
+  await app.register(bankStatementRoutes, { db, prefix: "/v1" });
   await app.register(bookControlRoutes, { db, prefix: "/v1" });
   await app.register(openingAllocationRoutes, { db, prefix: "/v1" });
   await app.register(yearEndRoutes, { db, prefix: "/v1" });

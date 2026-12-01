@@ -10,6 +10,10 @@ import {
   demoEntryImportService,
   type EntryImportService,
 } from "./entryImportServices";
+import {
+  demoBankStatementService,
+  type BankStatementService,
+} from "./bankStatementServices";
 import type { LoanService } from "./loanServices";
 import type { InventoryService } from "./inventoryServices";
 import type { AssociateService } from "./associateServices";
@@ -38,6 +42,8 @@ export const demoServices = {
   recurringService: demoRecurringService as RecurringService,
   // Bulk entries and imports (doc 37, T44/T68), on the in-memory books.
   entryImportService: demoEntryImportService as EntryImportService,
+  // Bank statements and matching (doc 37, T45), on the in-memory books.
+  bankStatementService: demoBankStatementService as BankStatementService,
   bookControlService: {
     get: signInForBookControls,
     update: signInForBookControls,

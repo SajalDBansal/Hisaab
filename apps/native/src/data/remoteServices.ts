@@ -22,6 +22,7 @@ import { settlementServices } from "./settlementServices";
 import { orderFulfillmentServices } from "./orderFulfillmentServices";
 import { importServices } from "./importServices";
 import { entryImportServices } from "./entryImportServices";
+import { bankStatementServices } from "./bankStatementServices";
 import { cashForecastService } from "./cashForecastService";
 import { recurringServices } from "./recurringServices";
 import { catalogServices } from "./catalogServices";
@@ -43,6 +44,7 @@ export function remoteServices(
     cashForecastService: cashForecastService(client),
     recurringService: recurringServices(client),
     entryImportService: entryImportServices(client),
+    bankStatementService: bankStatementServices(client),
     catalogService: catalogServices(client),
     ...masterServices(client),
     ...readServices(client),

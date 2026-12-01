@@ -19,3 +19,4 @@ export * from "./customFields";
 export * from "./recurring";
 export * from "./catalog";
 export * from "./entryImports";
+export * from "./bankStatements";
