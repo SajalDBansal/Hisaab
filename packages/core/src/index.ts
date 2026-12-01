@@ -57,6 +57,7 @@ export {
   type VoucherFilters,
 } from "./services/voucherService";
 export { reportService } from "./services/reportService";
+export { godownService } from "./services/godownService";
 export { accountService } from "./services/accountService";
 export { gstService } from "./services/gstService";
 export {
@@ -115,6 +116,7 @@ export {
   createExpense,
   createJournal,
   createInventoryJournal,
+  createStockTransfer,
   allocatePartyPayments,
   createNote,
   createOrder,
@@ -151,3 +153,4 @@ export * from "./accounting/voucherSnapshot";
 export { checkInvoiceNumbers } from "./accounting/invoiceValidation";
 export * from "./dashboardLayout";
 export * from "./features";
+export * from "./accounting/godowns";

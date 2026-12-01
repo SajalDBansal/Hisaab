@@ -7,6 +7,8 @@ import {
   isOrderType,
   bookScopeOf,
   stockLots,
+  godownKey,
+  lotQtyIn,
   stockMovements,
   tracksStock,
   today,
@@ -353,8 +355,16 @@ function checkPostings(data: FirmExportData, vouchers: CoreVoucher[]) {
         voucher.inventoryAdjustment.value === 0 &&
         voucher.amount === 0 &&
         lines.length === 0;
+      // Stock transfers between godowns (doc 37, T32) post nothing.
+      const transferOnly =
+        !!voucher.stockTransfer &&
+        !voucher.inventoryAdjustment &&
+        !voucher.lines?.length &&
+        voucher.amount === 0 &&
+        lines.length === 0;
       if (
         !quantityOnly &&
+        !transferOnly &&
         (lines.length < 2 || dr <= 0 || dr !== cr || voucher.amount !== dr)
       )
         unsupported("A journal has invalid lines or totals.");
@@ -1064,6 +1074,7 @@ function restoreItem(item: FirmExportData["items"][number]): Item {
     variantValues: undefined,
     ...itemExtras(item),
     maxStock: item.maxStock ?? undefined,
+    godownLevels: item.godownLevels ?? undefined,
   };
 }
 
@@ -1154,16 +1165,22 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
           return unsupported(
             "Only a reversal can reference another adjustment.",
           );
+        // Counts and damage are of one godown's stock (doc 37, T32).
+        const held =
+          movement.kind === "landed-cost"
+            ? lot.qty
+            : lotQtyIn(lot, godownKey(movement.godownId));
         return prepareStockAdjustment(books, {
           kind: movement.kind,
           itemId: item.id,
           lotId: lot.id,
+          godownId: movement.godownId,
           date: voucher.date,
-          expectedQty: lot.qty,
+          expectedQty: held,
           expectedValue: lot.value,
           quantity:
             movement.kind === "count"
-              ? Math.round((lot.qty + movement.quantity) * 1000) / 1000
+              ? Math.round((held + movement.quantity) * 1000) / 1000
               : -movement.quantity,
           amount: movement.value,
           offsetAccount: voucher.journalLines?.[1]?.account,
@@ -1179,6 +1196,7 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
         row.value + 0,
         row.reason,
         row.reversesId,
+        row.godownId,
       ];
       if (
         !isDeepStrictEqual(values(prepared.movement), values(movement)) ||
@@ -1207,6 +1225,7 @@ function checkStock(data: FirmExportData, vouchers: CoreVoucher[]) {
       ...(voucher.inventoryAdjustment
         ? [voucher.inventoryAdjustment.itemId]
         : []),
+      ...(voucher.stockTransfer?.lines.map((line) => line.itemId) ?? []),
     ])) {
       const entries = byItem.get(itemId) ?? [];
       entries.push(voucher);

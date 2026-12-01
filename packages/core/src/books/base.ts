@@ -12,6 +12,7 @@ import type {
   AuditChange,
   AuditEntry,
   Firm,
+  Godown,
   ID,
   InvoiceSettings,
   ISODate,
@@ -37,6 +38,8 @@ export interface Db {
   customFieldDefs?: CustomFieldDef[];
   /** Logo and signature printed on documents (doc 37, T16); data:image URIs. */
   branding?: { logo: string | null; signature: string | null; version: number };
+  /** Godowns other than the built-in main godown (doc 37, T32). */
+  godowns?: Godown[];
   /** Optional modules switched on in Settings → Features (doc 37, Phase 3). */
   firmFeatures?: {
     features: Partial<Record<string, boolean>>;

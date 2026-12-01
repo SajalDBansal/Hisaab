@@ -64,6 +64,7 @@ function headerColumns(v: Voucher, ids: ReturnType<typeof idMapper>) {
     delivery: v.delivery ?? null,
     commission: v.commission ?? null,
     customFields: v.customFields ?? null,
+    stockTransfer: v.stockTransfer ?? null,
     inventoryAdjustment: v.inventoryAdjustment
       ? {
           ...v.inventoryAdjustment,
@@ -313,6 +314,7 @@ export async function saveChanges(
           exactMath: l.exactMath ?? false,
           batchNumber: l.batchNumber ?? null,
           expiryDate: l.expiryDate ?? null,
+          godownId: l.godownId ?? null,
         })),
       );
     if (v.charges?.length)

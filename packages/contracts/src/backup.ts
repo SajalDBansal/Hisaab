@@ -32,7 +32,7 @@ import { LoanDirection, LoanStatus, LoanTerms } from "./loans";
 import { ImportApplyResult, ImportKind } from "./imports";
 import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
-import { InventoryAdjustment } from "./inventory";
+import { InventoryAdjustment, StockTransfer } from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
 import {
@@ -211,6 +211,16 @@ export const BackupRows = {
       .max(3)
       .nullable()
       .optional(),
+    // Minimum stock per godown (doc 37, T32); older version 5 files have none.
+    godownLevels: z.record(Text, Quantity).nullable().optional(),
+  }),
+  // Godowns (doc 37, T32); the main godown is built in and never stored.
+  godowns: z.strictObject({
+    ...row,
+    ...stamps,
+    name: Text,
+    address: Text.nullable(),
+    active: z.boolean(),
   }),
   units: z.strictObject({
     ...firm,
@@ -306,6 +316,8 @@ export const BackupRows = {
     challanStock: z.boolean().nullable().default(null),
     // Salesperson (doc 37, T10); older version 5 files have none.
     salespersonId: Id.nullable().optional(),
+    // Stock transfers between godowns (doc 37, T32); older files have none.
+    stockTransfer: StockTransfer.strict().nullable().optional(),
   }),
   voucherLines: z.strictObject({
     ...entry,
@@ -329,6 +341,8 @@ export const BackupRows = {
     // Purchase batch and expiry (doc 37, T38); older files have none.
     batchNumber: Text.nullable().default(null),
     expiryDate: IsoDate.nullable().default(null),
+    // Godown of the line (doc 37, T32); older files have none.
+    godownId: Id.nullable().optional(),
   }),
   voucherCharges: z.strictObject({
     ...entry,
@@ -632,6 +646,8 @@ export const FirmExportData = z.strictObject({
   salespersons: rows(BackupRows.salespersons).optional(),
   // Optional: version 5 files made before price lists have none.
   priceLists: rows(BackupRows.priceLists).optional(),
+  // Optional: version 5 files made before godowns have none (doc 37, T32).
+  godowns: rows(BackupRows.godowns).optional(),
 });
 export type FirmExportData = z.infer<typeof FirmExportData>;
 

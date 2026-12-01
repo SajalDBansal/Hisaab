@@ -133,7 +133,10 @@ export function costPayloadForRead<T>(
     )
       return value;
     const row = value as Record<string, unknown>;
-    const lot = "unitCost" in row && "minimumQty" in row && "bookScope" in row;
+    const lot =
+      ("unitCost" in row && "minimumQty" in row && "bookScope" in row) ||
+      // Stock per godown (doc 37, T32) is valued at cost too.
+      ("godownId" in row && "godownName" in row && "itemId" in row);
     let result = row;
     for (const [key, entry] of Object.entries(row)) {
       const hidden =

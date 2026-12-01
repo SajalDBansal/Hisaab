@@ -26,6 +26,7 @@ import { saleMargin, type SaleMargin } from "../accounting/saleMargin";
 import { bookScopeOf } from "../accounting/bookScope";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { tracksStock } from "../accounting/stockInputs";
+import { checkLineGodowns } from "../accounting/godowns";
 import { belowMinimum, belowMinimumMessage } from "../accounting/stockPolicy";
 import {
   itemTaxType,
@@ -271,22 +272,29 @@ export function billParts(
   const side = sideOf(type) ?? "sale";
   // Batch and expiry belong to goods bought (doc 37, T38).
   const keepBatch = (line: InvoiceLine): InvoiceLine => {
-    if (
-      type === "purchase" &&
-      tracksStock(db.items.find((i) => i.id === line.itemId))
-    )
+    const goods = tracksStock(db.items.find((i) => i.id === line.itemId));
+    // A godown (doc 37, T32) belongs to goods only.
+    const { godownId: _g, ...plain } = line;
+    void _g;
+    const kept = goods ? line : plain;
+    if (type === "purchase" && goods)
       return {
-        ...line,
+        ...kept,
         batchNumber: line.batchNumber?.trim() || undefined,
         expiryDate: line.expiryDate || undefined,
       };
-    const { batchNumber: _b, expiryDate: _e, ...rest } = line;
+    const { batchNumber: _b, expiryDate: _e, ...rest } = kept;
     void [_b, _e];
     return rest;
   };
   const lines: InvoiceLine[] = applyGstMode(
-    input.lines.map((line) =>
-      keepBatch(savedLineDetails(db, line, previousLines)),
+    checkLineGodowns(
+      db,
+      input.lines.map((line) =>
+        keepBatch(savedLineDetails(db, line, previousLines)),
+      ),
+      type === "purchase",
+      previousLines,
     ),
     mode,
     side,

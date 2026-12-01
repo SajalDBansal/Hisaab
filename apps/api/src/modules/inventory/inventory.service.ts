@@ -16,6 +16,7 @@ import {
 } from "@repo/backend/modules/vouchers/idempotency";
 import { loadBooks } from "@repo/backend/modules/vouchers/snapshot";
 import { saveChanges } from "@repo/backend/modules/vouchers/persist";
+import { requireFeature } from "@repo/backend/modules/features/features.repo";
 
 type Actor = { firmId: string; id: string; name: string; idem?: Idem };
 type Reversal = { id: string; date: string; reason: string };
@@ -47,6 +48,8 @@ export function writeInventoryAdjustment(
       const replay = await replayOf<Voucher>(tx, actor.id, actor.idem);
       if (replay) return replay;
     }
+    // Counting one godown's stock needs the godowns module (doc 37, T32).
+    if (input?.godownId) await requireFeature(tx, actor.firmId, "godowns");
     const snap = await loadBooks(tx, actor.firmId, actor, {
       items: input ? [input.itemId] : undefined,
       vouchers: reversal ? [reversal.id] : undefined,

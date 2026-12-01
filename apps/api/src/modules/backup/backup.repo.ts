@@ -76,6 +76,7 @@ export const backupTables = {
   pendingEntries: schema.pendingEntries,
   salespersons: schema.salespersons,
   priceLists: schema.priceLists,
+  godowns: schema.godowns,
 } satisfies Record<TableName, unknown>;
 const tables = backupTables;
 

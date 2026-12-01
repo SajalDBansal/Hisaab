@@ -19,6 +19,8 @@ import { loadCustomFieldDefs } from "../customFields/customFields.repo";
 import { loadSalespersons } from "../catalog/catalog.repo";
 import { itemExtras } from "../items/itemExtras";
 import { loadSalesControls } from "../salesControls/salesControls.repo";
+import { loadFirmFeatures } from "../features/features.repo";
+import { loadGodowns } from "../godowns/godowns.repo";
 import { importedOpeningBillId } from "@repo/core/src/accounting/openingImport";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -148,6 +150,7 @@ export async function hydrateVouchers(
       narration: undef(r.narration),
       snapshot: undef(r.snapshot),
       inventoryAdjustment: undef(r.inventoryAdjustment),
+      stockTransfer: undef(r.stockTransfer),
       delivery: undef(r.delivery),
       commission: undef(r.commission),
       customFields: undef(r.customFields),
@@ -211,6 +214,7 @@ export async function hydrateVouchers(
         exactMath: l.exactMath || undefined,
         batchNumber: undef(l.batchNumber),
         expiryDate: undef(l.expiryDate),
+        godownId: undef(l.godownId),
       })),
       charges: charges?.map((c) => ({
         name: c.name,
@@ -303,6 +307,7 @@ export async function loadBooks(
   const itemIds = new Set(scope.items ?? []);
   for (const v of loaded) {
     if (v.inventoryAdjustment) itemIds.add(v.inventoryAdjustment.itemId);
+    for (const l of v.stockTransfer?.lines ?? []) itemIds.add(l.itemId);
     if (v.partyId) partyIds.add(v.partyId);
     for (const l of v.lines ?? []) itemIds.add(l.itemId);
   }
@@ -429,6 +434,9 @@ export async function loadBooks(
     salespersons: await loadSalespersons(db, firmId),
     // Stock control applies to new sales (doc 37, T37).
     salesControls: await loadSalesControls(db, firmId),
+    // Godowns and the optional modules (doc 37, T32/T33).
+    godowns: await loadGodowns(db, firmId),
+    firmFeatures: await loadFirmFeatures(db, firmId),
     invoiceSettings: {
       template: settings.template,
       terms: settings.terms,

@@ -111,6 +111,19 @@ export function remapExtendedBooks(
       movement.itemId = ids.id(movement.itemId);
       if (movement.reversesId)
         movement.reversesId = ids.id(movement.reversesId);
+      if (movement.godownId) movement.godownId = ids.id(movement.godownId);
+    }
+    // Stock transfers between godowns (doc 37, T32).
+    const transfer = voucher.stockTransfer;
+    if (transfer) {
+      if (transfer.fromGodownId)
+        transfer.fromGodownId = ids.id(transfer.fromGodownId);
+      if (transfer.toGodownId)
+        transfer.toGodownId = ids.id(transfer.toGodownId);
+      for (const line of transfer.lines) {
+        line.lotId = ids.lot(line.lotId, line.itemId);
+        line.itemId = ids.id(line.itemId);
+      }
     }
   }
   for (const row of data.importedOpeningBalances) {

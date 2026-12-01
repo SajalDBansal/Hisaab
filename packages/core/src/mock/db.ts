@@ -27,6 +27,7 @@ export {
   createExpense,
   createJournal,
   createInventoryJournal,
+  createStockTransfer,
   allocatePartyPayments,
   createContra,
 } from "../books/moneyEntries";

@@ -170,6 +170,9 @@ function core<T>(work: () => T, code = "INVALID_VOUCHER", status = 400): T {
   try {
     return work();
   } catch (err) {
+    // A switched-off module (doc 37, Phase 3), e.g. a godown on a bill.
+    if (err instanceof Error && err.name === "FeatureOffError")
+      throw new AppError("FEATURE_OFF", err.message, 409);
     if (err instanceof Error && !(err instanceof AppError))
       throw new AppError(code, err.message, status);
     throw err;

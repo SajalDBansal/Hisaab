@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { formatINR, parseRupees, today } from "@repo/core";
+import { formatINR, godownKey, lotQtyIn, parseRupees, today } from "@repo/core";
+import { GodownField } from "@/forms/GodownField";
 import { InventoryAdjustmentInput } from "@repo/contracts/src/inventory";
 import {
   AmountField,
@@ -51,6 +52,12 @@ function AdjustmentForm() {
   const [reason, setReason] = useState("");
   const [picker, setPicker] = useState<"lot" | "account" | null>(null);
   const lot = lots.data?.find((row) => row.id === lotId);
+  // Counts and losses are of one godown's stock (doc 37, T32).
+  const [godownId, setGodownId] = useState<string | undefined>();
+  const held =
+    lot && kind !== "landed-cost"
+      ? lotQtyIn(lot, godownKey(godownId))
+      : lot?.qty;
   const name = (itemId: string) =>
     items.data?.find((row) => row.item.id === itemId)?.item.name ?? "Item";
   const accounts = [
@@ -66,8 +73,9 @@ function AdjustmentForm() {
     date,
     itemId: lot?.itemId,
     lotId,
-    expectedQty: lot?.qty,
+    expectedQty: held,
     expectedValue: lot?.value,
+    ...(godownId && kind !== "landed-cost" ? { godownId } : {}),
     quantity: quantity.trim() ? Number(quantity) : undefined,
     amount: parseRupees(amount) ?? undefined,
     offsetAccount,
@@ -110,10 +118,13 @@ function AdjustmentForm() {
         onPress={() => setPicker("lot")}
       />
       {lots.error ? <Txt tone="give">{lots.error.message}</Txt> : null}
+      {kind !== "landed-cost" ? (
+        <GodownField value={godownId} onChange={setGodownId} />
+      ) : null}
       {lot ? (
         <Txt>
-          {lot.qty} on hand | {lot.bookScope === "gst" ? "GST" : "Non-GST"} |
-          Cost {formatINR(lot.value)}
+          {held} on hand | {lot.bookScope === "gst" ? "GST" : "Non-GST"} | Cost{" "}
+          {formatINR(lot.value)}
         </Txt>
       ) : null}
       {kind === "landed-cost" ? (

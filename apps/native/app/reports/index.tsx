@@ -16,7 +16,7 @@ import {
 } from "@/components";
 import { space } from "@/theme";
 import { useGstMode } from "@/data/gstMode";
-import { useLedgers } from "@/data/queries";
+import { useFeature, useLedgers } from "@/data/queries";
 
 interface Report {
   title: string;
@@ -98,6 +98,12 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
         icon: "package",
         href: "/reports/stock",
       },
+      {
+        title: "Godown stock",
+        note: "Stock and value in each godown; transfers",
+        icon: "home",
+        href: "/inventory/godowns",
+      },
     ],
   },
   {
@@ -134,6 +140,7 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
 /** All reports in one list, grouped the way an accountant looks for them. */
 export default function ReportsScreen() {
   const gst = useGstMode();
+  const godowns = useFeature("godowns");
   return (
     <Screen
       header={
@@ -160,6 +167,7 @@ export default function ReportsScreen() {
           </Txt>
           {s.reports
             .filter((r) => r.href !== "/gst" || gst.on)
+            .filter((r) => r.href !== "/inventory/godowns" || godowns)
             .map((r, i, list) =>
               r.href === "cash-book" ? (
                 <CashBookLink key={r.title} last={i === list.length - 1} />

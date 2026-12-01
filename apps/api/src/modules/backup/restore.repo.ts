@@ -52,6 +52,7 @@ const first: TableName[] = [
   "customRoles",
   "salespersons",
   "priceLists",
+  "godowns",
   "parties",
   "items",
   "units",

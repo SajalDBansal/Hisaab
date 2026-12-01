@@ -18,9 +18,49 @@ export interface StockLot {
   /** Batch and expiry from the purchase line (or the item's opening batch), doc 37 T38. */
   batchNumber?: string;
   expiryDate?: string;
+  /**
+   * Quantity in each godown by godown key (doc 37, T32), once some of the lot
+   * is outside the main godown. Missing = the whole lot is in the main godown.
+   */
+  godowns?: Record<string, number>;
 }
 
 const quantity = (n: number) => Math.round(n * 1000) / 1000;
+
+/** The built-in godown every lot is in unless it was bought into or moved to another (doc 37, T32). */
+export const MAIN_GODOWN = "main";
+export const MAIN_GODOWN_NAME = "Main godown";
+/** A line's or lot's godown: a missing id means the main godown. */
+export const godownKey = (id?: string | null) => id || MAIN_GODOWN;
+
+/** How much of a lot is in one godown. */
+export function lotQtyIn(lot: Pick<StockLot, "qty" | "godowns">, key: string) {
+  if (lot.godowns) return lot.godowns[key] ?? 0;
+  return key === MAIN_GODOWN ? lot.qty : 0;
+}
+
+/** Change a lot's stock in one godown; a deficit in any godown is remembered like a lot deficit. */
+function adjustLot(lot: StockLot, key: string, qty: number, value: number) {
+  if (lot.godowns || key !== MAIN_GODOWN) {
+    const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
+    godowns[key] = quantity((godowns[key] ?? 0) + qty);
+    lot.minimumQty = Math.min(lot.minimumQty, godowns[key]);
+    lot.godowns = godowns;
+  }
+  lot.qty = quantity(lot.qty + qty);
+  lot.value += value;
+  lot.minimumQty = Math.min(lot.minimumQty, lot.qty);
+}
+
+/** Move part of a lot from one godown to another; the lot's quantity and value stay the same. */
+function moveLot(lot: StockLot, from: string, to: string, qty: number) {
+  if (from === to) return;
+  const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
+  godowns[from] = quantity((godowns[from] ?? 0) - qty);
+  godowns[to] = quantity((godowns[to] ?? 0) + qty);
+  lot.minimumQty = Math.min(lot.minimumQty, godowns[from]);
+  lot.godowns = godowns;
+}
 export const purchaseLotId = (v: Voucher, index: number) =>
   v.lines?.[index]?.stockLotId ?? `purchase:${v.id}:${index}`;
 
@@ -49,18 +89,17 @@ function consumeStock(
 ) {
   let left = baseQty(line);
   const used: StockAllocation[] = [];
+  const key = godownKey(line.godownId);
   const candidates = lotId
     ? lots.filter((lot) => lot.id === lotId)
-    : lots.filter((lot) => lot.bookScope === scope && lot.qty > 0);
+    : lots.filter((lot) => lot.bookScope === scope && lotQtyIn(lot, key) > 0);
   const take = (lot: StockLot, qty: number, cost: number) => {
-    lot.qty = quantity(lot.qty - qty);
-    lot.value -= cost;
-    lot.minimumQty = Math.min(lot.minimumQty, lot.qty);
+    adjustLot(lot, key, -qty, -cost);
     used.push({ lot, qty, cost });
     left = quantity(left - qty);
   };
   for (const lot of candidates) {
-    const qty = lotId ? left : Math.min(left, lot.qty);
+    const qty = lotId ? left : Math.min(left, lotQtyIn(lot, key));
     // Depleting returns release all carrying cost; issued sale and partial-return costs stay frozen.
     const cost =
       purchaseReturn && qty === lot.qty
@@ -103,9 +142,9 @@ function restoreStock(
         qty: proportional(a.qty, quantity),
         cost: proportional(a.cost, Math.round),
       }));
+  const key = godownKey(line.godownId);
   for (const allocation of restored) {
-    allocation.lot.qty = quantity(allocation.lot.qty + allocation.qty);
-    allocation.lot.value += allocation.cost;
+    adjustLot(allocation.lot, key, allocation.qty, allocation.cost);
     if (allocation.lot.qty > 0)
       allocation.lot.unitCost = allocation.lot.value / allocation.lot.qty;
   }
@@ -163,13 +202,27 @@ export function stockLots(
   const returned = new Map<string, number>();
   const byId = new Map(vouchers.map((v) => [v.id, v]));
   for (const v of rows) {
+    const transfer = v.stockTransfer;
+    if (transfer) {
+      const from = godownKey(transfer.fromGodownId);
+      const to = godownKey(transfer.toGodownId);
+      for (const row of transfer.lines) {
+        if (row.itemId !== item.id) continue;
+        const lot = lots.find((l) => l.id === row.lotId);
+        if (lot) moveLot(lot, from, to, row.qty);
+      }
+      continue;
+    }
     const adjustment = v.inventoryAdjustment;
     if (adjustment?.itemId === item.id) {
       const lot = lots.find((row) => row.id === adjustment.lotId);
       if (lot) {
-        lot.qty = quantity(lot.qty + adjustment.quantity);
-        lot.value += adjustment.value;
-        lot.minimumQty = Math.min(lot.minimumQty, lot.qty);
+        adjustLot(
+          lot,
+          godownKey(adjustment.godownId),
+          adjustment.quantity,
+          adjustment.value,
+        );
         if (lot.qty) lot.unitCost = lot.value / lot.qty;
       }
       continue;
@@ -203,6 +256,9 @@ export function stockLots(
           minimumQty: qty,
           ...(line.batchNumber ? { batchNumber: line.batchNumber } : {}),
           ...(line.expiryDate ? { expiryDate: line.expiryDate } : {}),
+          ...(godownKey(line.godownId) !== MAIN_GODOWN
+            ? { godowns: { [godownKey(line.godownId)]: qty } }
+            : {}),
         });
         continue;
       }
@@ -256,6 +312,7 @@ export function vouchersByItem(vouchers: Voucher[]): Map<string, Voucher[]> {
   };
   for (const v of vouchers) {
     if (v.inventoryAdjustment) add(v.inventoryAdjustment.itemId, v);
+    for (const line of v.stockTransfer?.lines ?? []) add(line.itemId, v);
     for (const line of v.lines ?? []) add(line.itemId, v);
   }
   return byItem;
@@ -303,12 +360,14 @@ export function allocateStock(
   lines: InvoiceLine[],
   services: ReadonlyMap<string, BookScope> = new Map(),
 ): InvoiceLine[] {
-  const pool = available.map((lot) => ({ ...lot }));
+  const pool = available.map((lot) => ({
+    ...lot,
+    ...(lot.godowns ? { godowns: { ...lot.godowns } } : {}),
+  }));
   const take = (lot: StockLot, line: InvoiceLine, qty: number) => {
     const stockCost =
       qty === lot.qty ? lot.value : Math.round(qty * lot.unitCost);
-    lot.qty = quantity(lot.qty - qty);
-    lot.value -= stockCost;
+    adjustLot(lot, godownKey(line.godownId), -qty, -stockCost);
     return { ...line, stockLotId: lot.id, stockCost, bookScope: lot.bookScope };
   };
   return lines.flatMap((line) => {
@@ -324,39 +383,47 @@ export function allocateStock(
       void [_lot, _cost, _batch, _expiry];
       return [{ ...rest, bookScope: line.bookScope ?? serviceScope }];
     }
-    const choices = pool.filter((l) => l.itemId === line.itemId && l.qty > 0);
+    const key = godownKey(line.godownId);
+    const inGodown = key === MAIN_GODOWN ? "" : " in this godown";
+    const choices = pool.filter(
+      (l) => l.itemId === line.itemId && lotQtyIn(l, key) > 0,
+    );
     const qty = baseQty(line);
     if (line.stockLotId) {
       const lot = choices.find((l) => l.id === line.stockLotId);
       if (!lot)
         throw new Error(
           choices.length
-            ? "The chosen stock batch has no stock left on this date. Choose another batch."
-            : "No stock available on this date. Record the purchase first.",
+            ? `The chosen stock batch has no stock left${inGodown} on this date. Choose another batch.`
+            : `No stock available${inGodown} on this date. Record the purchase first.`,
         );
-      if (qty > lot.qty)
-        throw new Error(`Only ${lot.qty} units remain in ${lot.number}.`);
+      if (qty > lotQtyIn(lot, key))
+        throw new Error(
+          `Only ${lotQtyIn(lot, key)} units remain in ${lot.number}${inGodown}.`,
+        );
       return [take(lot, line, qty)];
     }
     if (!choices.length)
       throw new Error(
-        "No stock available on this date. Record the purchase first.",
+        `No stock available${inGodown} on this date. Record the purchase first.`,
       );
     const scopes = [...new Set(choices.map((l) => l.bookScope))];
     const scope =
       line.bookScope ?? (scopes.length === 1 ? scopes[0] : undefined);
     if (!scope) throw new Error(STOCK_BOOK_CHOICE_MESSAGE);
     const fifo = choices.filter((l) => l.bookScope === scope);
-    const inStock = quantity(fifo.reduce((sum, l) => sum + l.qty, 0));
+    const inStock = quantity(
+      fifo.reduce((sum, l) => sum + lotQtyIn(l, key), 0),
+    );
     if (qty > inStock)
       throw new Error(
-        `Only ${inStock} units are in ${scope === "gst" ? "GST" : "non-GST"} stock on this date.`,
+        `Only ${inStock} units are in ${scope === "gst" ? "GST" : "non-GST"} stock${inGodown} on this date.`,
       );
     const parts: { lot: StockLot; qty: number }[] = [];
     let left = qty;
     for (const lot of fifo) {
       if (left <= 0) break;
-      const used = quantity(Math.min(left, lot.qty));
+      const used = quantity(Math.min(left, lotQtyIn(lot, key)));
       parts.push({ lot, qty: used });
       left = quantity(left - used);
     }

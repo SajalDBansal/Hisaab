@@ -323,6 +323,21 @@ export function validateExportLinks(payload: FirmExportPayload) {
   const loans = ids(data.loans);
   const salespersons = ids(data.salespersons ?? []);
   const priceLists = ids(data.priceLists ?? []);
+  // Godowns (doc 37, T32): lines, transfers, counts and item minimums point at them.
+  const godowns = ids(data.godowns ?? []);
+  const godown = (id: string | null | undefined) =>
+    reference(id && id !== "main" ? id : null, godowns);
+  for (const item of data.items)
+    for (const key of Object.keys(item.godownLevels ?? {})) godown(key);
+  for (const line of data.voucherLines) godown(line.godownId);
+  for (const voucher of data.vouchers) {
+    godown(voucher.inventoryAdjustment?.godownId);
+    const transfer = voucher.stockTransfer;
+    if (!transfer) continue;
+    godown(transfer.fromGodownId);
+    godown(transfer.toGodownId);
+    for (const line of transfer.lines) reference(line.itemId, items);
+  }
   for (const party of data.parties)
     reference(party.priceListId ?? null, priceLists);
   for (const item of data.items) reference(item.parentId ?? null, items);

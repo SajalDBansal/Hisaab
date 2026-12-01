@@ -8,7 +8,7 @@ import type {
 import { challanMovesStock } from "./challans";
 import type { Books } from "./generalLedger";
 import { acc, describeAccount, groupInfo } from "./accounts";
-import { stockLots } from "./stockLots";
+import { godownKey, lotQtyIn, MAIN_GODOWN, stockLots } from "./stockLots";
 
 export interface StockAdjustmentInput {
   kind: "count" | "damage" | "landed-cost";
@@ -21,11 +21,14 @@ export interface StockAdjustmentInput {
   amount?: number;
   offsetAccount?: string;
   reason: string;
+  /** The godown counted or damaged (doc 37, T32); missing = main. */
+  godownId?: string;
 }
 
 const quantity = (value: number) => Math.round(value * 1000) / 1000;
 const movesStock = (voucher: Voucher) =>
   !!voucher.inventoryAdjustment ||
+  !!voucher.stockTransfer ||
   ["sale", "purchase", "credit-note", "debit-note"].includes(voucher.type) ||
   challanMovesStock(voucher);
 
@@ -38,6 +41,7 @@ function assertLatest(books: Books, item: Item, date: string) {
         movesStock(v) &&
         v.date > date &&
         (v.inventoryAdjustment?.itemId === item.id ||
+          v.stockTransfer?.lines.some((line) => line.itemId === item.id) ||
           v.lines?.some((line) => line.itemId === item.id)),
     )
   )
@@ -80,8 +84,11 @@ export function prepareStockAdjustment(
     (row) => row.id === input.lotId,
   );
   if (!lot) throw new Error("Stock lot not found.");
+  const key = godownKey(input.godownId);
+  // A count or damage is of the stock in one godown; landed cost is of the whole lot.
+  const inGodown = input.kind === "landed-cost" ? lot.qty : lotQtyIn(lot, key);
   if (
-    quantity(input.expectedQty) !== lot.qty ||
+    quantity(input.expectedQty) !== inGodown ||
     input.expectedValue !== lot.value
   )
     throw new Error(
@@ -93,9 +100,9 @@ export function prepareStockAdjustment(
     input.kind === "landed-cost"
       ? 0
       : input.kind === "count"
-        ? quantity((input.quantity ?? 0) - lot.qty)
+        ? quantity((input.quantity ?? 0) - inGodown)
         : -quantity(input.quantity ?? 0);
-  if (lot.qty + difference < 0)
+  if (inGodown + difference < 0)
     throw new Error("The adjustment exceeds the available stock.");
   if (input.kind === "landed-cost" && lot.qty <= 0)
     throw new Error("Only stock still on hand can receive landed cost.");
@@ -126,6 +133,9 @@ export function prepareStockAdjustment(
     quantity: difference,
     value,
     reason: input.reason,
+    ...(input.kind !== "landed-cost" && key !== MAIN_GODOWN
+      ? { godownId: key }
+      : {}),
   };
   return {
     movement,
@@ -188,6 +198,7 @@ export function prepareStockReversal(
           (v.createdAt > original.createdAt ||
             (v.createdAt === original.createdAt && index > originalIndex)))) &&
       (v.inventoryAdjustment?.lotId === movement.lotId ||
+        v.stockTransfer?.lines.some((line) => line.lotId === movement.lotId) ||
         v.lines?.some(
           (line) =>
             line.itemId === item.id &&

@@ -135,6 +135,8 @@ export const items = pgTable(
     }),
     variantValues:
       jsonb("variant_values").$type<{ name: string; value: string }[]>(),
+    // Minimum stock per godown (doc 37, T32): { [godownId | "main"]: qty }.
+    godownLevels: jsonb("godown_levels").$type<Record<string, number>>(),
     ...stamps,
   },
   (t) => [

@@ -9,6 +9,7 @@ import {
 } from "../mock/db";
 import { clone, delay, getDb } from "./client";
 import { firmFeatures, type FirmFeatures } from "../features";
+import { featureSwitchOffBlocker } from "../accounting/godowns";
 import {
   DEFAULT_STOCK_POLICY,
   type StockPolicy,
@@ -125,6 +126,12 @@ export const settingsService = {
     await delay();
     const db = getDb();
     const merged = firmFeatures({ ...db.firmFeatures?.features, ...features });
+    const blocked = featureSwitchOffBlocker(
+      db,
+      db.firmFeatures?.features,
+      merged,
+    );
+    if (blocked) throw new Error(blocked);
     db.firmFeatures = {
       features: merged,
       version: (db.firmFeatures?.version ?? 0) + 1,

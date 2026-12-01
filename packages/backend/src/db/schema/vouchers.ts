@@ -5,6 +5,7 @@ import type {
   DeliverySnapshot,
   InventoryAdjustment,
   ReturnAmounts,
+  StockTransfer,
   VoucherSnapshot,
 } from "@repo/core";
 import {
@@ -28,7 +29,7 @@ import { organization } from "./auth";
 import { moment, paise, percent, primaryId, quantity, stamps } from "./columns";
 import { ledgers, parties, items, taxType, bookScope } from "./masters";
 import { openingBills } from "./importOpening";
-import { salespersons } from "./catalog";
+import { godowns, salespersons } from "./catalog";
 
 export const voucherType = pgEnum("voucher_type", [
   "sale",
@@ -111,6 +112,8 @@ export const vouchers = pgTable(
     inventoryAdjustment: jsonb(
       "inventory_adjustment",
     ).$type<InventoryAdjustment>(),
+    // Stock transfers between godowns (doc 37, T32): lots moved, no postings.
+    stockTransfer: jsonb("stock_transfer").$type<StockTransfer>(),
     delivery: jsonb("delivery").$type<DeliverySnapshot>(),
     commission: jsonb("commission").$type<CommissionSnapshot>(),
     // Custom field values by field key (doc 37, T07); null when none.
@@ -233,6 +236,10 @@ export const voucherLines = pgTable(
     // Purchases: batch bought and its expiry, carried by the stock lot (doc 37, T38).
     batchNumber: text("batch_number"),
     expiryDate: date("expiry_date", { mode: "string" }),
+    // Godown the goods come from or go into (doc 37, T32); null = main godown.
+    godownId: uuid("godown_id").references(() => godowns.id, {
+      onDelete: "restrict",
+    }),
   },
   (t) => [
     uniqueIndex("voucher_lines_position_idx").on(t.voucherId, t.position),

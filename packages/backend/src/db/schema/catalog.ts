@@ -80,3 +80,23 @@ export const priceLists = pgTable(
     check("price_lists_mode_check", sql`${t.mode} in ('percent','rates')`),
   ],
 );
+
+/**
+ * Godowns (doc 37, T32): places stock is kept besides the built-in main
+ * godown, which is never stored (a line or lot without a godown is in it).
+ * Switched off rather than deleted, since bills keep pointing at them.
+ */
+export const godowns = pgTable(
+  "godowns",
+  {
+    id: primaryId(),
+    firmId: firmId(),
+    name: text("name").notNull(),
+    address: text("address"),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("godowns_firm_name_idx").on(t.firmId, sql`lower(${t.name})`),
+  ],
+);
