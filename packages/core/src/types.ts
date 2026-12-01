@@ -1,4 +1,5 @@
 import type { ChequeLayout } from "./print/cheque";
+import type { TcsCollection } from "./accounting/taxSections";
 import type { ChallanType } from "./accounting/challans";
 import type { CustomFieldValues } from "./customFields";
 /**
@@ -567,6 +568,8 @@ export interface Voucher {
   expenseHead?: string;
   /** Payments only: tax deducted at source and kept back from the supplier. */
   tds?: TdsDeduction;
+  /** Sales only: TCS collected on the bill, after GST (doc 37, T28). */
+  tcs?: TcsCollection;
 
   /** Journals only: the free Dr/Cr lines. */
   journalLines?: JournalLine[];
@@ -641,6 +644,8 @@ export interface NewInvoiceInput {
   sourceId?: ID;
   /** A retail sale (doc 37, T02): paid in full now and numbered in the retail series. */
   retail?: RetailDetails;
+  /** Sales only, with TCS switched on (doc 37, T28): section and rate; on an edit, undefined keeps it and null clears it. */
+  tcs?: { section: string; rate: number } | null;
 }
 
 /**

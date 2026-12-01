@@ -30,6 +30,8 @@ import {
   editedVoucherSnapshot,
 } from "../accounting/voucherSnapshot";
 import { addDays, financialYear, formatDate } from "../dates";
+import { tcsFor } from "../accounting/taxSections";
+import { saleTcs } from "./invoices";
 import { formatINR } from "../money";
 import { isStoredQuantity } from "../precision";
 import type {
@@ -436,7 +438,15 @@ export function updateInvoice(
         ? "With these items this would become a Bill of supply. Cancel this bill and make a new one instead."
         : "With these items this would become a Tax invoice. Cancel this bill and make a new one instead.",
     );
-  const amount = calcInvoice({ lines, charges, interState }).grandTotal;
+  const billTotal = calcInvoice({ lines, charges, interState }).grandTotal;
+  // TCS (doc 37, T28): kept at its rate unless the form changes or clears it.
+  const tcs =
+    input.tcs === undefined
+      ? v.tcs
+        ? tcsFor(billTotal, v.tcs)
+        : undefined
+      : saleTcs(db, v.type, input.tcs, billTotal, !!v.retail);
+  const amount = billTotal + (tcs?.amount ?? 0);
   // A retail bill (doc 37, T02) stays paid in full.
   if (v.retail && amount !== settled)
     throw new Error(
@@ -470,6 +480,7 @@ export function updateInvoice(
     supplierInvoiceNo:
       v.type === "purchase" ? input.supplierInvoiceNo : undefined,
     amount,
+    tcs,
     narration: input.narration,
     salespersonId,
     // A form that doesn't send custom values leaves them as they were.

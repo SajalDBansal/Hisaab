@@ -61,6 +61,7 @@ import {
   priceListFor,
   priceListRate,
   isVariantParent,
+  calcTcs,
 } from "@repo/core";
 import {
   AmountField,
@@ -102,7 +103,10 @@ import {
   usePartyItems,
   useSaleMargin,
   useInvoiceSettings,
+  useFeature,
+  useTaxSections,
 } from "@/data/queries";
+import { TcsFields } from "./TcsFields";
 import { useDebounced } from "@/data/useDebounced";
 import { useOfflineBooks } from "@/data/useOfflineBooks";
 import { takePicked } from "@/data/picked";
@@ -409,6 +413,13 @@ export function InvoiceForm({
     ? { salespersonId: salespersonId ?? (editing ? null : undefined) }
     : {};
   const [showErrors, setShowErrors] = useState(false);
+  // TCS on sales (doc 37, T28), only with the module on in Settings → Features.
+  const tcsModule = useFeature("tcs");
+  const taxSections = useTaxSections();
+  const [tcsSection, setTcsSection] = useState(editing?.tcs?.section ?? "");
+  const [tcsRateText, setTcsRateText] = useState(
+    editing?.tcs ? String(editing.tcs.rate) : "",
+  );
 
   const party = parties.data?.find((r) => r.party.id === partyId);
   const priceLists = usePriceLists();
@@ -540,11 +551,25 @@ export function InvoiceForm({
     date,
   );
   const modeProblem = party ? modeBlocker(taxMode, side, interState) : null;
+  const tcsShown = kind === "sale" && !mixed && (tcsModule || !!editing?.tcs);
+  const tcsRate = Number(tcsRateText) || 0;
+  const tcsAmount =
+    tcsShown && tcsSection ? calcTcs(totals.grandTotal, tcsRate) : 0;
+  /** What the customer is billed: the invoice total plus any TCS. */
+  const billTotal = totals.grandTotal + tcsAmount;
+  const tcsInput =
+    kind !== "sale"
+      ? {}
+      : tcsShown && tcsSection
+        ? { tcs: { section: tcsSection, rate: tcsRate } }
+        : editing?.tcs
+          ? { tcs: null }
+          : {};
   const paidNow =
     paid === "none"
       ? 0
       : paid === "full"
-        ? totals.grandTotal
+        ? billTotal
         : (parseRupees(paidText) ?? 0);
   const stockProblem =
     usesStock &&
@@ -571,7 +596,7 @@ export function InvoiceForm({
       kind: side,
       partyId,
       lines: invoiceLines,
-      grandTotal: totals.grandTotal,
+      grandTotal: billTotal,
       paidNow,
     });
 
@@ -587,7 +612,10 @@ export function InvoiceForm({
       lines: stockLines,
       charges,
       interState,
-      amount: totals.grandTotal,
+      amount: billTotal,
+      tcs: tcsAmount
+        ? { section: tcsSection, rate: tcsRate, amount: tcsAmount }
+        : undefined,
       createdAt: "",
     },
     {
@@ -743,6 +771,7 @@ export function InvoiceForm({
       supplierInvoiceNo:
         kind === "purchase" ? supplierInvoiceNo || undefined : undefined,
       customFields: customValues,
+      ...tcsInput,
     };
     try {
       if (editing) {
@@ -852,9 +881,7 @@ export function InvoiceForm({
   const replacedAmount =
     editing?.partyId === party?.party.id ? (editing?.amount ?? 0) : 0;
   const projectedBalance =
-    (party?.balance ?? 0) +
-    totals.grandTotal -
-    (editing ? replacedAmount : paidNow);
+    (party?.balance ?? 0) + billTotal - (editing ? replacedAmount : paidNow);
   const overLimit =
     kind === "sale" &&
     (party?.party.creditLimit ?? 0) > 0 &&
@@ -895,7 +922,7 @@ export function InvoiceForm({
       footer={
         <FooterBar>
           <View style={{ flex: 1 }}>
-            <Money value={totals.grandTotal} variant="heading" />
+            <Money value={billTotal} variant="heading" />
             <Txt
               variant="caption"
               tone={showErrors && problem ? "give" : "body"}
@@ -905,7 +932,7 @@ export function InvoiceForm({
                 ? problem
                 : isOrder
                   ? `${text.title.replace("New ", "")} total`
-                  : `Balance due ${formatINR(totals.grandTotal - paidNow)}`}
+                  : `Balance due ${formatINR(billTotal - paidNow)}`}
             </Txt>
           </View>
           <Button
@@ -1360,6 +1387,19 @@ export function InvoiceForm({
         discountText={discountText}
         onDiscountText={setDiscountText}
       />
+      {tcsShown ? (
+        <TcsFields
+          sections={taxSections.data?.sections ?? []}
+          section={tcsSection}
+          onSection={(section, rate) => {
+            setTcsSection(section);
+            if (rate !== undefined) setTcsRateText(String(rate));
+          }}
+          rateText={tcsRateText}
+          onRateText={setTcsRateText}
+          amount={tcsAmount}
+        />
+      ) : null}
 
       <Card style={{ gap: 0 }}>
         {totals.billDiscount ? (
@@ -1398,10 +1438,23 @@ export function InvoiceForm({
             isOrder ? "Total" : kind === "sale" ? "Invoice total" : "Bill total"
           }
           value={formatINR(totals.grandTotal)}
-          strong
+          strong={!tcsAmount}
         />
+        {tcsAmount ? (
+          <>
+            <KeyValue
+              label={`TCS ${tcsSection} @ ${tcsRate}%`}
+              value={formatINR(tcsAmount)}
+            />
+            <KeyValue
+              label="Total with TCS"
+              value={formatINR(billTotal)}
+              strong
+            />
+          </>
+        ) : null}
         <Txt variant="caption" tone="body" style={{ paddingTop: space.sm }}>
-          {amountInWords(totals.grandTotal)}
+          {amountInWords(billTotal)}
         </Txt>
         {margin && margin.total.margin !== null ? (
           <View

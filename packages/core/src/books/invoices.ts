@@ -35,6 +35,8 @@ import {
 } from "../accounting/taxType";
 import { captureVoucherSnapshot } from "../accounting/voucherSnapshot";
 import { addDays } from "../dates";
+import { featureOffMessage, featureOn } from "../features";
+import { tcsFor, type TcsCollection } from "../accounting/taxSections";
 import type {
   BillDiscountInput,
   ExtraCharge,
@@ -421,6 +423,8 @@ function createInvoice(
         : saleDocFor(mode, lines)
       : undefined;
   const totals = calcInvoice({ lines, charges, interState });
+  // TCS on sales (doc 37, T28): only with the module on, never on retail bills.
+  const tcs = saleTcs(db, type, input.tcs, totals.grandTotal, !!input.retail);
   // New bills only: existing purchases keep what they were saved with.
   if (type === "purchase" && totals.tax > 0 && !party.gstin?.trim())
     throw new Error(UNREGISTERED_SUPPLIER_GST_MESSAGE);
@@ -471,7 +475,8 @@ function createInvoice(
     dueDate: addDays(input.date, party.creditDays),
     supplierInvoiceNo:
       type === "purchase" ? input.supplierInvoiceNo : undefined,
-    amount: totals.grandTotal,
+    amount: totals.grandTotal + (tcs?.amount ?? 0),
+    ...(tcs ? { tcs } : {}),
     narration: input.narration,
     pendingSync: options.pendingSync,
     createdAt: new Date().toISOString(),
@@ -604,4 +609,25 @@ export function markConverted(
   source.convertedToId = into.id;
   into.sourceId = source.id;
   logAudit(db, "converted", source, [], `Turned into ${into.number}`);
+}
+
+/**
+ * TCS for a sale (doc 37, T28): only sales, only with TCS switched on in
+ * Settings → Features, never on retail bills. Worked out on the bill total.
+ */
+export function saleTcs(
+  db: Pick<Db, "firmFeatures">,
+  type: string,
+  input: { section: string; rate: number } | null | undefined,
+  billTotal: number,
+  retail = false,
+): TcsCollection | undefined {
+  if (!input) return undefined;
+  if (type !== "sale") throw new Error("TCS is collected on sales only.");
+  if (retail) throw new Error("Retail bills don't collect TCS.");
+  if (!featureOn(db.firmFeatures?.features, "tcs"))
+    throw new Error(featureOffMessage("tcs"));
+  if (!Number.isFinite(input.rate) || input.rate < 0 || input.rate > 100)
+    throw new Error("Use a TCS rate from 0 to 100%.");
+  return tcsFor(billTotal, input);
 }

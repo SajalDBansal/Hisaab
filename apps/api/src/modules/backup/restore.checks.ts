@@ -194,6 +194,13 @@ export function restoreVouchers(data: FirmExportData): CoreVoucher[] {
             amount: row.tdsAmount,
           }
         : undefined,
+      tcs: row.tcsSection
+        ? {
+            section: row.tcsSection,
+            rate: row.tcsRate ?? 0,
+            amount: row.tcsAmount ?? 0,
+          }
+        : undefined,
     });
     return parsed.success
       ? {
@@ -1312,9 +1319,16 @@ export function checkRestoreBooks(data: FirmExportData) {
   for (const row of data.vouchers) {
     if (
       row.tdsAmount &&
-      (row.type !== "payment" || !row.tdsSection || row.tdsRate === null)
+      ((row.type !== "payment" && row.type !== "receipt") ||
+        !row.tdsSection ||
+        row.tdsRate === null)
     )
       unsupported("A tax deduction is missing its payment details.");
+    if (
+      row.tcsAmount &&
+      (row.type !== "sale" || !row.tcsSection || row.tcsRate === null)
+    )
+      unsupported("A tax collection is missing its sale details.");
   }
   for (const line of data.voucherLines) {
     ids.lot(line.stockLotId, line.itemId);

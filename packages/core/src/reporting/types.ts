@@ -70,6 +70,9 @@ export const REPORT_IDS = [
   "slow-moving",
   "negative-stock",
   "stock-journal",
+  // TDS receivable and TCS payable (doc 37, T28)
+  "tds-receivable",
+  "tcs-payable",
 ] as const;
 
 export type ReportId = (typeof REPORT_IDS)[number];
@@ -327,6 +330,16 @@ export const REPORTS: Record<ReportId, ReportDefinition> = {
   "stock-journal": {
     title: "Stock journal summary",
     category: "Inventory",
+  },
+  "tds-receivable": {
+    title: "TDS receivable (deducted by customers)",
+    category: "Tax",
+    parties: true,
+  },
+  "tcs-payable": {
+    title: "TCS payable (collected on sales)",
+    category: "Tax",
+    parties: true,
   },
 };
 

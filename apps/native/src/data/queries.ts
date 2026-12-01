@@ -47,6 +47,7 @@ import {
   type OverdueSalesPolicy,
   type FeatureKey,
   type ChequeLayout,
+  type TaxSection,
   type FirmFeatures,
   type SaleMarginInput,
   type StockPolicy,
@@ -775,6 +776,23 @@ export function useFeatures() {
   return useQuery({
     queryKey: ["features"],
     queryFn: (services) => services.settingsService.features(),
+  });
+}
+
+/** TDS and TCS sections master (doc 37, T29). */
+export function useTaxSections() {
+  return useQuery({
+    queryKey: ["tax-sections"],
+    queryFn: (services) => services.settingsService.taxSections(),
+  });
+}
+
+export function useSaveTaxSections() {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (services, args: { sections: TaxSection[]; version: number }) =>
+      services.settingsService.updateTaxSections(args.sections, args.version),
+    onSuccess: refreshAll,
   });
 }
 

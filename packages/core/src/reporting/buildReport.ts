@@ -28,6 +28,7 @@ import { MSME_MAX_DAYS, MSME_NO_AGREEMENT_DAYS } from "../accounting/msme";
 import { expiringItemsSection, stockLevelsSection } from "./stockLevels";
 import { refundsSection } from "./refunds";
 import { cashFlowSections } from "./cashFlow";
+import { tcsPayableSection, tdsReceivableSection } from "./taxDeductions";
 import {
   batchStockSection,
   groupStockSection,
@@ -217,6 +218,10 @@ function buildSections(
       return [negativeStockSection(books, request)];
     case "stock-journal":
       return [stockJournalSection(books, request)];
+    case "tds-receivable":
+      return [tdsReceivableSection(books, request)];
+    case "tcs-payable":
+      return [tcsPayableSection(books, request)];
   }
 }
 
@@ -299,6 +304,14 @@ export function buildReport(
   if (request.report === "stock-journal")
     notes.push(
       "Stock counts, damage and loss, landed cost and their reversals made from Stock adjustment.",
+    );
+  if (request.report === "tds-receivable")
+    notes.push(
+      "TDS a customer kept back from a payment. The bill is settled in full and the TDS is shown as an asset (TDS Receivable) to claim against your income tax once it appears in your Form 26AS / AIS.",
+    );
+  if (request.report === "tcs-payable")
+    notes.push(
+      "TCS collected on top of the bill, after GST. It is income tax, not GST: it is not part of the taxable value or the GST returns. Deposit it by the 7th of the next month.",
     );
   if (request.report === "refunds")
     notes.push(

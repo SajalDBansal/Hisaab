@@ -531,8 +531,21 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
             <KeyValue
               label="Total"
               value={formatINR(d.totals.grandTotal)}
-              strong
+              strong={!v.tcs}
             />
+            {v.tcs ? (
+              <>
+                <KeyValue
+                  label={`TCS ${v.tcs.section} @ ${v.tcs.rate}%`}
+                  value={formatINR(v.tcs.amount)}
+                />
+                <KeyValue
+                  label="Total with TCS"
+                  value={formatINR(v.amount)}
+                  strong
+                />
+              </>
+            ) : null}
             {isNote && v.status === "posted" ? (
               <KeyValue
                 label={`Adjusted against ${d.against?.number ?? "bill"}`}
@@ -621,10 +634,14 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
                 value={formatINR(v.amount + v.tds.amount)}
               />
               <KeyValue
-                label={`TDS ${v.tds.section} @ ${v.tds.rate}%`}
+                label={`TDS ${v.tds.section} @ ${v.tds.rate}%${v.type === "receipt" ? " deducted by the customer" : ""}`}
                 value={`−${formatINR(v.tds.amount)}`}
               />
-              <KeyValue label="Net paid" value={formatINR(v.amount)} strong />
+              <KeyValue
+                label={v.type === "receipt" ? "Net received" : "Net paid"}
+                value={formatINR(v.amount)}
+                strong
+              />
             </>
           ) : null}
           {d.allocatedTo.map((a) => (

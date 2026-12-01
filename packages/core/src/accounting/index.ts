@@ -22,3 +22,4 @@ export * from "./gstMode";
 export * from "./audit";
 export * from "./insightRules";
 export * from "./msme";
+export * from "./taxSections";
