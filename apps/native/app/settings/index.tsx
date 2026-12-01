@@ -214,6 +214,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "settings",
       },
       {
+        title: "TDS and TCS",
+        note: "Sections, rates and limits for TDS and TCS",
+        icon: "percent",
+        href: "/settings/tax-sections",
+        needs: "settings",
+      },
+      {
         title: "Features",
         note: "Switch on godowns, serial numbers, manufacturing, payroll…",
         icon: "toggle-right",

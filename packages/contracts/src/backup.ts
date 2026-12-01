@@ -32,6 +32,8 @@ import { LoanDirection, LoanStatus, LoanTerms } from "./loans";
 import { ImportApplyResult, ImportKind } from "./imports";
 import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
+import { ChequeLayout } from "./ledgers";
+import { TaxSection as TaxSectionSchema } from "./settings";
 import { InventoryAdjustment } from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
@@ -122,6 +124,12 @@ export const BackupRows = {
     ...firm,
     ...stamps,
     features: z.record(z.string(), z.boolean()),
+  }),
+  // TDS and TCS sections master (doc 37, T29)
+  firmTaxSections: z.strictObject({
+    ...firm,
+    ...stamps,
+    sections: z.array(TaxSectionSchema),
   }),
   // Credit control (doc 37, T11)
   salesControls: z.strictObject({
@@ -227,6 +235,8 @@ export const BackupRows = {
     shortName: Text,
     openingBalance: Paise,
     openingGstBalance: Paise.nullable(),
+    // Cheque layout (doc 37, T46); older exports have none.
+    chequeLayout: ChequeLayout.nullable().optional(),
     deletedAt: IsoDateTime.nullable(),
   }),
   openingAccounts: z.strictObject({
@@ -288,6 +298,10 @@ export const BackupRows = {
     tdsSection: Text.nullable(),
     tdsRate: Percentage.nullable(),
     tdsAmount: Paise,
+    // TCS on sales (doc 37, T28); older exports have none.
+    tcsSection: Text.nullable().optional(),
+    tcsRate: Percentage.nullable().optional(),
+    tcsAmount: Paise.optional(),
     createdBy: Id.nullable(),
     inventoryAdjustment: InventoryAdjustment.nullable(),
     delivery: DeliverySnapshot.strict().nullable(),
@@ -597,6 +611,8 @@ export const FirmExportData = z.strictObject({
   salesControls: BackupRows.salesControls.nullable().optional(),
   // Optional: version 5 files made before Features have none (all modules off).
   firmFeatures: BackupRows.firmFeatures.nullable().optional(),
+  // Optional: files made before the tax sections master have none (common sections).
+  firmTaxSections: BackupRows.firmTaxSections.nullable().optional(),
   // Optional: version 5 files made before firm security have none (nothing required).
   firmSecurity: BackupRows.firmSecurity.nullable().optional(),
   parties: rows(BackupRows.parties),
@@ -705,6 +721,7 @@ const LegacyDataV4 = FirmExportData.extend({
   customRoles: true,
   salesControls: true,
   firmFeatures: true,
+  firmTaxSections: true,
   firmSecurity: true,
   approvalControls: true,
   recurringSchedules: true,

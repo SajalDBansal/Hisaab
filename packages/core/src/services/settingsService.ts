@@ -10,6 +10,17 @@ import {
 import { clone, delay, getDb } from "./client";
 import { firmFeatures, type FirmFeatures } from "../features";
 import {
+  firmTaxSections,
+  taxSectionsProblem,
+  type TaxSection,
+} from "../accounting/taxSections";
+
+/** The firm's TDS/TCS sections with the saved version (doc 37, T29). */
+export interface TaxSectionsView {
+  sections: TaxSection[];
+  version: number;
+}
+import {
   DEFAULT_STOCK_POLICY,
   type StockPolicy,
 } from "../accounting/stockPolicy";
@@ -106,6 +117,33 @@ export const settingsService = {
   },
 
   /** Credit control (doc 37, T11). Real API: GET /settings/sales-controls */
+  /** TDS and TCS sections master (doc 37, T29). Real API: GET /settings/tax-sections */
+  async taxSections(): Promise<TaxSectionsView> {
+    await delay();
+    const saved = getDb().taxSections;
+    return clone({
+      sections: firmTaxSections(saved?.sections),
+      version: saved?.version ?? 0,
+    });
+  },
+
+  /** Real API: PUT /settings/tax-sections with If-Match; replaces the list. */
+  async updateTaxSections(
+    sections: TaxSection[],
+    _version?: number,
+  ): Promise<TaxSectionsView> {
+    void _version;
+    await delay();
+    const problem = taxSectionsProblem(sections);
+    if (problem) throw new Error(problem);
+    const db = getDb();
+    db.taxSections = {
+      sections: clone(sections),
+      version: (db.taxSections?.version ?? 0) + 1,
+    };
+    return clone(db.taxSections);
+  },
+
   /** Optional modules. Real API: GET /settings/features */
   async features(): Promise<FirmFeaturesView> {
     await delay();

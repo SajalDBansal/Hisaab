@@ -28,12 +28,8 @@ export function createReceipt(
   input: NewMoneyInput,
   options: CreateOptions = {},
 ): Voucher {
-  return createMoneyVoucher(
-    db,
-    "receipt",
-    { ...input, tds: undefined },
-    options,
-  );
+  // TDS the customer deducted is kept (doc 37, T28): TDS receivable.
+  return createMoneyVoucher(db, "receipt", input, options);
 }
 
 export function createPayment(

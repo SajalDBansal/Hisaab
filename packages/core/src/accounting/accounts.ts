@@ -9,6 +9,8 @@
  *   output:cgst|sgst|igst  GST collected on sales
  *   input:cgst|sgst|igst   GST paid on purchases (input tax credit)
  *   tds:<section>          TDS payable, e.g. tds:194C
+ *   tds-receivable:<section>  TDS a customer deducted (asset), e.g. tds-receivable:194Q
+ *   tcs:<section>          TCS collected on sales, e.g. tcs:206C(1)
  *   expense:<head>         an expense, e.g. expense:Rent
  *   income:<name>          other income, e.g. income:Freight (charged to customers)
  *   asset:<name>           a fixed asset, e.g. asset:Furniture & Fixtures
@@ -109,6 +111,10 @@ export const acc = {
   output: (head: "cgst" | "sgst" | "igst") => `output:${head}`,
   input: (head: "cgst" | "sgst" | "igst") => `input:${head}`,
   tds: (section: string) => `tds:${section}`,
+  /** TDS a customer deducted from a receipt (doc 37, T28): an asset. */
+  tdsReceivable: (section: string) => `tds-receivable:${section}`,
+  /** TCS collected on sales, owed to the government (doc 37, T28). */
+  tcs: (section: string) => `tcs:${section}`,
   expense: (head: string) => `expense:${head}`,
   income: (name: string) => `income:${name}`,
   asset: (name: string) => `asset:${name}`,
@@ -206,6 +212,10 @@ export function describeAccount(
       return { key, name: tax("Input"), group: "Duties & Taxes" };
     case "tds":
       return { key, name: `TDS Payable ${arg}`, group: "Duties & Taxes" };
+    case "tds-receivable":
+      return { key, name: `TDS Receivable ${arg}`, group: "Duties & Taxes" };
+    case "tcs":
+      return { key, name: `TCS Payable ${arg}`, group: "Duties & Taxes" };
     case "expense":
       return {
         key,

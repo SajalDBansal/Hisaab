@@ -59,6 +59,7 @@ import {
   type Voucher as CoreVoucher,
   type VoucherType,
 } from "@repo/core";
+import { checkSaleTcs } from "@repo/backend/modules/features/taxSections.repo";
 import type {
   CancelledEntry,
   InvoiceRow,
@@ -480,6 +481,7 @@ export const vouchersService = {
           input,
           input.date,
         );
+        snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
         const created = core(() => createSales(snap.books, input));
         for (const voucher of created) Object.assign(voucher, associates);
         return created;
@@ -661,6 +663,8 @@ export const vouchersService = {
         checkItems(snap, input.lines);
         const blocked = editBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_EDIT", blocked, 409);
+        // TCS (doc 37, T28): module on and an active section.
+        snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
         const associates = await prepareInvoiceAssociates(
           tx,
           ctx,
@@ -1068,6 +1072,7 @@ async function invoice(
       findParty(snap, input.partyId, type === "sale" ? "customer" : "supplier");
       checkItems(snap, input.lines);
       if (input.paidNow) checkLedger(snap, input.paidNow.ledgerId, "paidNow");
+      snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
       const associates =
         type === "sale"
           ? await prepareInvoiceAssociates(tx, ctx, input, input.date)

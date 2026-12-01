@@ -183,6 +183,13 @@ export const TdsDeduction = z.object({
   amount: NonNegativePaise,
 });
 
+/** TCS collected on a sale (doc 37, T28). */
+export const TcsCollection = z.object({
+  section: z.string().min(1),
+  rate: Percentage,
+  amount: NonNegativePaise,
+});
+
 // ---------------------------------------------------------------------------
 // What the create screens send
 // ---------------------------------------------------------------------------
@@ -206,6 +213,11 @@ export const NewInvoiceInput = z.object({
   narration: z.string().max(500).optional(),
   sourceId: Id.optional(),
   customFields: CustomFieldValues.optional(),
+  /** Sales only, with TCS switched on (doc 37, T28); on an edit, left out keeps it and null clears it. */
+  tcs: z
+    .object({ section: z.string().trim().min(2).max(20), rate: Percentage })
+    .nullable()
+    .optional(),
 });
 
 /** Buyer details printed on a retail bill (doc 37, T02). */
@@ -439,6 +451,7 @@ export const Voucher = z.object({
   allocations: z.array(Allocation).optional(),
   expenseHead: z.string().optional(),
   tds: TdsDeduction.optional(),
+  tcs: TcsCollection.optional(),
   journalLines: z.array(JournalLine).optional(),
   amount: Paise,
   narration: z.string().optional(),

@@ -126,6 +126,15 @@ export function voucherPostings(
       if (t.sgst) rows.push(side(tax("sgst"), `${taxName} SGST`, t.sgst));
       if (t.igst) rows.push(side(tax("igst"), `${taxName} IGST`, t.igst));
     }
+    // TCS (doc 37, T28): collected on top of the bill, owed to the government.
+    if (isSale && v.tcs?.amount)
+      rows.push(
+        cr(
+          acc.tcs(v.tcs.section),
+          `TCS Payable ${v.tcs.section}`,
+          v.tcs.amount,
+        ),
+      );
     if (t.roundOff) {
       // Round-off goes on whichever side makes the voucher balance.
       const onCreditSide = isSale ? t.roundOff > 0 : t.roundOff < 0;
@@ -139,11 +148,24 @@ export function voucherPostings(
     return rows;
   }
 
-  if (v.type === "receipt")
+  if (v.type === "receipt") {
+    // TDS the customer deducted (doc 37, T28): the bill is cleared in full and
+    // the deducted tax is ours to claim (TDS receivable, an asset).
+    const tds = v.tds?.amount ?? 0;
     return [
       dr(ledgerKey, ledgerName, v.amount),
-      cr(partyKey, partyName, v.amount),
+      ...(tds
+        ? [
+            dr(
+              acc.tdsReceivable(v.tds!.section),
+              `TDS Receivable ${v.tds!.section}`,
+              tds,
+            ),
+          ]
+        : []),
+      cr(partyKey, partyName, v.amount + tds),
     ];
+  }
 
   if (v.type === "payment") {
     // With TDS: the supplier's account is cleared by the full bill value,

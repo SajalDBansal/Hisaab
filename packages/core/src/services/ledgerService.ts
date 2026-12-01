@@ -8,6 +8,7 @@ import type { Ledger, Paise, TaxScope } from "../types";
 import { scopeBooks } from "../accounting/bookScope";
 import { clone, delay, getDb } from "./client";
 import { newId } from "../mock/db";
+import { chequeLayoutProblems, type ChequeLayout } from "../print/cheque";
 
 export interface LedgerWithBalance {
   ledger: Ledger;
@@ -26,6 +27,23 @@ export const ledgerService = {
       throw new Error("An account with this name already exists.");
     const ledger = { ...input, id: newId("ledger"), name: input.name.trim() };
     db.ledgers.push(ledger);
+    return clone(ledger);
+  },
+  /** A bank account's cheque layout (doc 37, T46); null goes back to the standard leaf. */
+  async saveChequeLayout(
+    id: string,
+    layout: ChequeLayout | null,
+    _version?: number,
+  ): Promise<Ledger> {
+    await delay();
+    const ledger = getDb().ledgers.find((l) => l.id === id);
+    if (!ledger) throw new Error("Account not found");
+    if (ledger.kind !== "bank")
+      throw new Error("Only bank accounts print cheques.");
+    const problems = layout ? chequeLayoutProblems(layout) : [];
+    if (problems.length) throw new Error(problems[0]);
+    if (layout) ledger.chequeLayout = clone(layout);
+    else delete ledger.chequeLayout;
     return clone(ledger);
   },
   /** Cash and bank accounts with current balances. Real API: http.get("/ledgers?kind=cash,bank") */

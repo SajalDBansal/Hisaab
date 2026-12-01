@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { OpeningStockLot } from "@repo/core";
+import type { ChequeLayout, OpeningStockLot } from "@repo/core";
 import type { CustomFieldValues } from "@repo/core";
 import {
   boolean,
@@ -181,6 +181,8 @@ export const ledgers = pgTable(
     shortName: text("short_name").notNull(),
     openingBalance: paise("opening_balance"),
     openingGstBalance: bigint("opening_gst_balance", { mode: "number" }),
+    /** Where each field prints on this bank's cheque leaf, in mm (doc 37, T46). */
+    chequeLayout: jsonb("cheque_layout").$type<ChequeLayout>(),
     deletedAt: moment("deleted_at"),
     ...stamps,
   },

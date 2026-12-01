@@ -217,6 +217,7 @@ function upgradeVersionFour(input: unknown): unknown {
       firmBranding: null,
       salesControls: null,
       firmFeatures: null,
+      firmTaxSections: null,
       firmSecurity: null,
       customRoles: [],
     },

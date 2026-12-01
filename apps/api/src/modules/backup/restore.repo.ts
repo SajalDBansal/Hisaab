@@ -64,6 +64,7 @@ const first: TableName[] = [
   "firmBranding",
   "salesControls",
   "firmFeatures",
+  "firmTaxSections",
   "firmSecurity",
   "voucherCounters",
   "masterImportBatches",

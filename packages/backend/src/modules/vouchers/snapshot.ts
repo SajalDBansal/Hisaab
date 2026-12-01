@@ -182,6 +182,9 @@ export async function hydrateVouchers(
             amount: r.tdsAmount,
           }
         : undefined,
+      tcs: r.tcsSection
+        ? { section: r.tcsSection, rate: r.tcsRate ?? 0, amount: r.tcsAmount }
+        : undefined,
       retail: undef(r.retail),
       salespersonId: undef(r.salespersonId),
       billDiscount: r.billDiscountAmount

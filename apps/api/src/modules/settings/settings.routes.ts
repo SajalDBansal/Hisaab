@@ -10,8 +10,11 @@ import {
   SalesControlsView,
   TeamView,
   Role,
+  TaxSectionsUpdate,
+  TaxSectionsView,
 } from "@repo/contracts";
-import { can, updateInvoiceSettings } from "@repo/core";
+import { can, taxSectionsProblem, updateInvoiceSettings } from "@repo/core";
+import { loadTaxSections } from "@repo/backend/modules/features/taxSections.repo";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -79,6 +82,52 @@ export async function settingsRoutes(
       schema: { response: { 200: SalesControlsView } },
     },
     async (req) => loadSalesControls(db, req.firm.id),
+  );
+
+  // TDS and TCS sections (doc 37, T29): every member reads them (entry screens
+  // offer them); the settings right changes the list.
+  typed.get(
+    "/settings/tax-sections",
+    {
+      preHandler: app.inFirm(),
+      schema: { response: { 200: TaxSectionsView } },
+    },
+    async (req) => loadTaxSections(db, req.firm.id),
+  );
+
+  typed.put(
+    "/settings/tax-sections",
+    {
+      preHandler: app.inFirm("settings"),
+      schema: { body: TaxSectionsUpdate, response: { 200: TaxSectionsView } },
+    },
+    async (req) => {
+      const version = expectedVersion(req.headers["if-match"]);
+      const problem = taxSectionsProblem(req.body.sections);
+      if (problem) throw new AppError("INVALID_TAX_SECTIONS", problem, 422);
+      return withFirmWrite(db, req.firm.id, async (tx) => {
+        const current = await loadTaxSections(tx, req.firm.id);
+        if (current.version !== version)
+          throw new AppError(
+            "EDITED_ELSEWHERE",
+            "Someone changed the tax sections. Reload and try again.",
+            409,
+          );
+        const sections = req.body.sections;
+        await tx
+          .insert(schema.firmTaxSections)
+          .values({ firmId: req.firm.id, sections })
+          .onConflictDoUpdate({
+            target: schema.firmTaxSections.firmId,
+            set: {
+              sections,
+              version: sql`${schema.firmTaxSections.version} + 1`,
+              updatedAt: new Date(),
+            },
+          });
+        return loadTaxSections(tx, req.firm.id);
+      });
+    },
   );
 
   // Optional modules (doc 37, Phase 3): every member reads them (screens depend

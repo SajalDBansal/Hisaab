@@ -1,3 +1,4 @@
+import type { TaxSection } from "@repo/core";
 import {
   boolean,
   date,
@@ -158,6 +159,14 @@ export const firmFeatures = pgTable("firm_features", {
     .$type<Record<string, boolean>>()
     .notNull()
     .default({}),
+  ...stamps,
+});
+
+// TDS and TCS sections master (doc 37, T29): the firm's list as one JSON array;
+// without a row the common sections apply.
+export const firmTaxSections = pgTable("firm_tax_sections", {
+  firmId: firmKey(),
+  sections: jsonb("sections").$type<TaxSection[]>().notNull().default([]),
   ...stamps,
 });
 

@@ -46,6 +46,8 @@ import {
   type RoleDefinition,
   type OverdueSalesPolicy,
   type FeatureKey,
+  type ChequeLayout,
+  type TaxSection,
   type FirmFeatures,
   type SaleMarginInput,
   type StockPolicy,
@@ -120,6 +122,18 @@ export function useCreateLedger() {
   const refresh = useRefreshAll();
   return useMutation({
     mutationFn: (s, input: Omit<Ledger, "id">) => s.ledgerService.create(input),
+    onSuccess: refresh,
+  });
+}
+
+/** Save a bank account's cheque layout (doc 37, T46); null resets it. */
+export function useSaveChequeLayout() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (
+      s,
+      args: { id: string; layout: ChequeLayout | null; version?: number },
+    ) => s.ledgerService.saveChequeLayout(args.id, args.layout, args.version),
     onSuccess: refresh,
   });
 }
@@ -762,6 +776,23 @@ export function useFeatures() {
   return useQuery({
     queryKey: ["features"],
     queryFn: (services) => services.settingsService.features(),
+  });
+}
+
+/** TDS and TCS sections master (doc 37, T29). */
+export function useTaxSections() {
+  return useQuery({
+    queryKey: ["tax-sections"],
+    queryFn: (services) => services.settingsService.taxSections(),
+  });
+}
+
+export function useSaveTaxSections() {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (services, args: { sections: TaxSection[]; version: number }) =>
+      services.settingsService.updateTaxSections(args.sections, args.version),
+    onSuccess: refreshAll,
   });
 }
 

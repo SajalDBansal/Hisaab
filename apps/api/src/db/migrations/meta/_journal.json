@@ -337,6 +337,20 @@
       "when": 1795625858762,
       "tag": "0047_firm_features",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796026184704,
+      "tag": "0048_cheque_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796132519272,
+      "tag": "0049_tds_tcs",
+      "breakpoints": true
     }
   ]
 }

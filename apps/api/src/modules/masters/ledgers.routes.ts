@@ -1,4 +1,5 @@
 import {
+  ChequeLayoutInput,
   IdParams,
   LedgerInput,
   LedgerListParams,
@@ -137,6 +138,27 @@ export async function ledgerRoutes(app: FastifyInstance, options: { db: Db }) {
         req.params.id,
         expectedVersion(req.headers["if-match"]),
         req.body,
+      ),
+  );
+
+  // Cheque layout of a bank account (doc 37, T46).
+  typed.put(
+    "/ledgers/:id/cheque-layout",
+    {
+      preHandler: write,
+      schema: {
+        params: IdParams,
+        body: ChequeLayoutInput,
+        response: { 200: LedgerRow },
+      },
+    },
+    async (req) =>
+      ledgersService.saveChequeLayout(
+        db,
+        req.firm.id,
+        req.params.id,
+        expectedVersion(req.headers["if-match"]),
+        req.body.layout,
       ),
   );
 
