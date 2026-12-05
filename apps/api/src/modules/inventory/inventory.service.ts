@@ -50,6 +50,8 @@ export function writeInventoryAdjustment(
     }
     // Counting one godown's stock needs the godowns module (doc 37, T32).
     if (input?.godownId) await requireFeature(tx, actor.firmId, "godowns");
+    if (input?.serials?.length)
+      await requireFeature(tx, actor.firmId, "serials");
     const snap = await loadBooks(tx, actor.firmId, actor, {
       items: input ? [input.itemId] : undefined,
       vouchers: reversal ? [reversal.id] : undefined,

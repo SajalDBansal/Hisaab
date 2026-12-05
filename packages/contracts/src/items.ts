@@ -44,6 +44,8 @@ export const StockLot = z.object({
   expiryDate: IsoDate.optional(),
   // Quantity per godown key (doc 37, T32) once some of it left the main godown.
   godowns: z.record(z.string(), z.number()).optional(),
+  // Serials in stock (doc 37, T33): serial -> godown key.
+  serials: z.record(z.string(), z.string()).optional(),
 });
 /** Goods carry stock; services (SAC code) never do (doc 37, T39). */
 export const ItemKind = z.enum(["goods", "service"]);
@@ -89,6 +91,8 @@ export const ItemInput = z
     openingLots: OpeningStockLots.optional(),
     batch: z.object({ number: z.string().max(40), expiry: IsoDate }).optional(),
     customFields: CustomFieldValues.optional(),
+    // Each unit has a serial / IMEI number (doc 37, T33).
+    trackSerials: z.boolean().optional(),
     // Minimum stock per godown (doc 37, T32), by godown id or "main".
     godownLevels: z
       .record(z.string().min(1).max(64), Quantity.min(0, "Can't be negative."))

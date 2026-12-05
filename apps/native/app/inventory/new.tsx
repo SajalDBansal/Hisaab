@@ -1,7 +1,14 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { formatINR, godownKey, lotQtyIn, parseRupees, today } from "@repo/core";
+import {
+  formatINR,
+  godownKey,
+  lotQtyIn,
+  parseRupees,
+  parseSerials,
+  today,
+} from "@repo/core";
 import { GodownField } from "@/forms/GodownField";
 import { InventoryAdjustmentInput } from "@repo/contracts/src/inventory";
 import {
@@ -18,7 +25,7 @@ import {
   Txt,
   showError,
 } from "@/components";
-import { useItems, useLedgers, useStockLots } from "@/data/queries";
+import { useFeature, useItems, useLedgers, useStockLots } from "@/data/queries";
 import { useInventoryAccess, useInventoryWrite } from "@/data/inventoryHooks";
 import { AttachmentPicker } from "@/documents/AttachmentPicker";
 import { useFinancialAttachments } from "@/documents/useFinancialAttachments";
@@ -54,6 +61,12 @@ function AdjustmentForm() {
   const lot = lots.data?.find((row) => row.id === lotId);
   // Counts and losses are of one godown's stock (doc 37, T32).
   const [godownId, setGodownId] = useState<string | undefined>();
+  // Serial-tracked goods (doc 37, T33): the serials removed or added.
+  const serialsOn = useFeature("serials");
+  const [serialText, setSerialText] = useState("");
+  const tracked =
+    serialsOn &&
+    !!items.data?.find((row) => row.item.id === lot?.itemId)?.item.trackSerials;
   const held =
     lot && kind !== "landed-cost"
       ? lotQtyIn(lot, godownKey(godownId))
@@ -76,6 +89,9 @@ function AdjustmentForm() {
     expectedQty: held,
     expectedValue: lot?.value,
     ...(godownId && kind !== "landed-cost" ? { godownId } : {}),
+    ...(tracked && kind !== "landed-cost"
+      ? { serials: parseSerials(serialText) }
+      : {}),
     quantity: quantity.trim() ? Number(quantity) : undefined,
     amount: parseRupees(amount) ?? undefined,
     offsetAccount,
@@ -120,6 +136,15 @@ function AdjustmentForm() {
       {lots.error ? <Txt tone="give">{lots.error.message}</Txt> : null}
       {kind !== "landed-cost" ? (
         <GodownField value={godownId} onChange={setGodownId} />
+      ) : null}
+      {tracked && kind !== "landed-cost" ? (
+        <TextField
+          label="Serial numbers removed or added"
+          value={serialText}
+          onChangeText={setSerialText}
+          multiline
+          placeholder="One per unit: a new line or a comma between them"
+        />
       ) : null}
       {lot ? (
         <Txt>

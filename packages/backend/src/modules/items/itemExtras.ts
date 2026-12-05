@@ -9,6 +9,7 @@ type ExtrasRow = {
   tags: string[];
   maxStock: number | null;
   godownLevels?: Record<string, number> | null;
+  trackSerials?: boolean;
 };
 
 /**
@@ -27,7 +28,9 @@ export const itemExtras = (
   | "parentId"
   | "variantValues"
   | "godownLevels"
+  | "trackSerials"
 > => ({
+  ...(row.trackSerials ? { trackSerials: true } : {}),
   ...(row.variantAttributes?.length
     ? { variantAttributes: row.variantAttributes }
     : {}),
@@ -46,8 +49,17 @@ export const itemExtras = (
 
 /** Columns for an item save. */
 export const itemExtraColumns = (
-  i: Pick<Item, "kind" | "notForSale" | "tags" | "maxStock" | "godownLevels">,
+  i: Pick<
+    Item,
+    | "kind"
+    | "notForSale"
+    | "tags"
+    | "maxStock"
+    | "godownLevels"
+    | "trackSerials"
+  >,
 ) => ({
+  trackSerials: (i.trackSerials && i.kind !== "service") ?? false,
   kind: i.kind ?? "goods",
   notForSale: i.notForSale ?? false,
   tags: i.tags ?? [],

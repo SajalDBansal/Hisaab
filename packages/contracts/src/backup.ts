@@ -213,6 +213,8 @@ export const BackupRows = {
       .optional(),
     // Minimum stock per godown (doc 37, T32); older version 5 files have none.
     godownLevels: z.record(Text, Quantity).nullable().optional(),
+    // Serial numbers (doc 37, T33); older files have none.
+    trackSerials: z.boolean().default(false),
   }),
   // Godowns (doc 37, T32); the main godown is built in and never stored.
   godowns: z.strictObject({
@@ -343,6 +345,8 @@ export const BackupRows = {
     expiryDate: IsoDate.nullable().default(null),
     // Godown of the line (doc 37, T32); older files have none.
     godownId: Id.nullable().optional(),
+    // Serial numbers on the line (doc 37, T33); older files have none.
+    serials: z.array(Text).nullable().optional(),
   }),
   voucherCharges: z.strictObject({
     ...entry,

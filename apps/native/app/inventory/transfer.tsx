@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { godownKey, today, tracksStock } from "@repo/core";
+import { godownKey, serialsInStock, today, tracksStock } from "@repo/core";
 import {
   Button,
   DateField,
@@ -16,11 +16,12 @@ import {
   showError,
 } from "@/components";
 import { useGodownStock, useStockTransfer } from "@/data/godownHooks";
-import { useFeature, useItems } from "@/data/queries";
+import { useFeature, useItems, useStockLots } from "@/data/queries";
+import { SerialPicker } from "@/forms/SerialFields";
 import { GodownField } from "@/forms/GodownField";
 import { space } from "@/theme";
 
-type Row = { itemId?: string; qty: string };
+type Row = { itemId?: string; qty: string; serials?: string[] };
 
 /**
  * A stock transfer between godowns (doc 37, T32): oldest stock first from the
@@ -37,6 +38,11 @@ export default function StockTransferScreen() {
   const items = useItems();
   const stock = useGodownStock(date);
   const move = useStockTransfer();
+  // Serial-tracked goods move by serial number (doc 37, T33).
+  const serialsOn = useFeature("serials");
+  const lots = useStockLots(date);
+  const tracked = (id?: string) =>
+    !!items.data?.find((r) => r.item.id === id)?.item.trackSerials;
   const inFrom = (itemId: string) =>
     stock.data?.find(
       (r) => r.itemId === itemId && r.godownId === godownKey(from),
@@ -45,7 +51,11 @@ export default function StockTransferScreen() {
     items.data?.find((r) => r.item.id === id)?.item.name;
   const lines = rows
     .filter((r) => r.itemId && Number(r.qty) > 0)
-    .map((r) => ({ itemId: r.itemId!, qty: Number(r.qty) }));
+    .map((r) => ({
+      itemId: r.itemId!,
+      qty: Number(r.qty),
+      ...(r.serials?.length ? { serials: r.serials } : {}),
+    }));
   const same = godownKey(from) === godownKey(to);
   const save = async () => {
     if (same)
@@ -134,6 +144,29 @@ export default function StockTransferScreen() {
                     />
                   ) : null}
                 </View>
+                {serialsOn && tracked(row.itemId) ? (
+                  <SerialPicker
+                    available={serialsInStock(
+                      lots.data ?? [],
+                      row.itemId!,
+                      from,
+                    )}
+                    value={row.serials ?? []}
+                    onChange={(serials) =>
+                      setRows((all) =>
+                        all.map((r, i) =>
+                          i === index
+                            ? {
+                                ...r,
+                                serials,
+                                qty: String(serials.length || ""),
+                              }
+                            : r,
+                        ),
+                      )
+                    }
+                  />
+                ) : null}
                 {row.itemId ? (
                   <Txt variant="caption" tone="body">
                     In {here?.godownName ?? "this godown"}: {here?.qty ?? 0}{" "}

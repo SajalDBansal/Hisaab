@@ -25,6 +25,7 @@ import {
 } from "../accounting/stockLots";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { checkLineGodowns, godownsOn } from "../accounting/godowns";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { mixesNonGst, NON_GST_MIX_MESSAGE } from "../accounting/taxType";
 import {
   captureVoucherSnapshot,
@@ -478,6 +479,14 @@ export function updateInvoice(
     [...stockForInvoice(db, input, v.id), { ...v, date, lines }],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  if (usesStock || v.type === "purchase") {
+    const edited = { ...v, date, lines };
+    assertSerials(
+      db.items,
+      [...stockForInvoice(db, input, v.id), edited],
+      edited,
+    );
+  }
   Object.assign(v, {
     date,
     partyId: party.id,
@@ -580,6 +589,8 @@ export function createNote(
       ...row.line,
       // The godown it comes back into (credit) or leaves from (debit), doc 37 T32.
       godownId: r.godownId ?? row.line.godownId,
+      // The units coming back or going back (doc 37, T33), not the bill's.
+      serials: r.serials,
       qty: r.qty,
       stockLotId:
         row.line.stockLotId ??
@@ -604,11 +615,16 @@ export function createNote(
   lines.splice(
     0,
     lines.length,
-    ...checkLineGodowns(
+    ...checkLineSerials(
       db,
-      lines,
-      type === "credit-note",
-      // The bill's own godowns stay allowed with the module off.
+      checkLineGodowns(
+        db,
+        lines,
+        type === "credit-note",
+        // The bill's own godowns stay allowed with the module off.
+        bill.lines ?? [],
+      ),
+      true,
       bill.lines ?? [],
     ),
   );
@@ -648,6 +664,7 @@ export function createNote(
     [...db.vouchers, note],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  assertSerials(db.items, [...db.vouchers, note], note);
   db.vouchers.push(note);
   logAudit(db, "created", note);
   return note;

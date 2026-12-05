@@ -12,6 +12,7 @@ import { createStockTransfer } from "../books/moneyEntries";
 import { FeatureOffError, featureOn } from "../features";
 import { costPayloadForRead } from "../permissions";
 import type { Godown, Voucher } from "../types";
+import { serialReport, type SerialRow } from "../accounting/serials";
 import { clone, delay, getDb } from "./client";
 
 const roleOf = () => {
@@ -74,5 +75,14 @@ export const godownService = {
   async transfer(input: StockTransferInput): Promise<Voucher> {
     await delay();
     return clone(createStockTransfer(getDb(), input));
+  },
+};
+
+/** Serial-wise report in the demo (doc 37, T33). Real API: GET /inventory/serials?search= */
+export const serialService = {
+  async report(search?: string): Promise<SerialRow[]> {
+    await delay();
+    const db = getDb();
+    return clone(serialReport(db.items, db.vouchers, db.godowns, search));
   },
 };

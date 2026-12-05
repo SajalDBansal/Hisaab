@@ -240,6 +240,8 @@ export const voucherLines = pgTable(
     godownId: uuid("godown_id").references(() => godowns.id, {
       onDelete: "restrict",
     }),
+    // Serial / IMEI numbers of the units on the line (doc 37, T33).
+    serials: text("serials").array(),
   },
   (t) => [
     uniqueIndex("voucher_lines_position_idx").on(t.voucherId, t.position),

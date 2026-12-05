@@ -149,6 +149,9 @@ export function ItemForm({
   const [maxText, setMaxText] = useState(String(item?.maxStock ?? ""));
   // Minimum per godown (doc 37, T32), only while the godowns module is on.
   const godownsOn = useFeature("godowns");
+  // Serial numbers (doc 37, T33).
+  const serialsOn = useFeature("serials");
+  const [trackSerials, setTrackSerials] = useState(!!item?.trackSerials);
   const godowns = useGodowns();
   const [levels, setLevels] = useState<Record<string, string>>(
     Object.fromEntries(
@@ -211,6 +214,12 @@ export function ItemForm({
     ...(!service && godownLevels && Object.keys(godownLevels).length
       ? { godownLevels }
       : {}),
+    // Sent outright while the module is on, so unticking switches it off.
+    ...(serialsOn
+      ? { trackSerials: !service && trackSerials }
+      : item?.trackSerials
+        ? { trackSerials: true }
+        : {}),
     customFields: customValues,
   };
   const errors = checkItem(input, others, item?.id, gst.mode);
@@ -675,6 +684,14 @@ export function ItemForm({
             Below the minimum the item shows as low stock; above the maximum, as
             over-stocked.
           </Txt>
+          {serialsOn ? (
+            <Checkbox
+              label="Track serial / IMEI numbers"
+              note="Each unit gets its own number on purchases; sales and returns pick them."
+              checked={trackSerials}
+              onChange={setTrackSerials}
+            />
+          ) : null}
           {godownsOn ? (
             <View style={{ gap: space.sm }}>
               <Txt variant="label" tone="charcoal">

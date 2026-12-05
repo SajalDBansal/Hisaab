@@ -137,6 +137,8 @@ export const items = pgTable(
       jsonb("variant_values").$type<{ name: string; value: string }[]>(),
     // Minimum stock per godown (doc 37, T32): { [godownId | "main"]: qty }.
     godownLevels: jsonb("godown_levels").$type<Record<string, number>>(),
+    // Each unit has a serial / IMEI number (doc 37, T33).
+    trackSerials: boolean("track_serials").notNull().default(false),
     ...stamps,
   },
   (t) => [

@@ -284,6 +284,8 @@ export interface Item {
    * godown). Used only while the godowns module is on.
    */
   godownLevels?: Record<string, number>;
+  /** Each unit has a serial / IMEI number (doc 37, T33), while the serials module is on. */
+  trackSerials?: boolean;
 }
 
 /** A place stock is kept (doc 37, T32). The main godown is built in and not stored. */
@@ -301,6 +303,8 @@ export interface StockTransferLine {
   itemId: ID;
   lotId: string;
   qty: number;
+  /** Serial numbers moved (doc 37, T33). */
+  serials?: string[];
 }
 
 /** A stock transfer: a journal entry with no postings that moves lots between godowns. */
@@ -345,6 +349,8 @@ export interface InventoryAdjustment {
   reversesId?: ID;
   /** The godown whose stock was counted or damaged (doc 37, T32); missing = main. */
   godownId?: ID;
+  /** Serial numbers removed (loss, count down) or added (count up), doc 37 T33. */
+  serials?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -429,6 +435,11 @@ export interface InvoiceLine {
    * (purchases, credit notes), doc 37 T32. Missing = the main godown.
    */
   godownId?: ID;
+  /**
+   * Serial / IMEI numbers of the units on the line (doc 37, T33): bought,
+   * sold, returned or sent back. One per base unit for serial-tracked items.
+   */
+  serials?: string[];
   itemId: ID;
   /** Quantity as entered: in the item's base unit, or in `per.unit` when set (e.g. 2 Box). */
   qty: number;
@@ -872,6 +883,8 @@ export interface NewNoteInput {
     qty: number;
     /** Credit notes: the godown the goods come back into; debit notes: where they leave from. */
     godownId?: ID;
+    /** Serial numbers coming back / going back (doc 37, T33). */
+    serials?: string[];
   }[];
   reason: string;
   narration?: string;

@@ -52,3 +52,13 @@ export function useStockTransfer() {
     onSuccess: refreshAll,
   });
 }
+
+/** Serial-wise report (doc 37, T33). */
+export function useSerialReport(search: string) {
+  const on = useFeature("serials");
+  return useQuery({
+    queryKey: ["serial-report", search],
+    queryFn: (services) => services.serialService.report(search || undefined),
+    enabled: on,
+  });
+}

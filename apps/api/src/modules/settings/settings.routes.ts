@@ -112,7 +112,11 @@ export async function settingsRoutes(
           );
         const features = { ...current.features, ...req.body };
         // Godowns can't go off while stock sits outside the main godown (doc 37, T32).
-        if (current.features.godowns && features.godowns === false) {
+        // Serials can't go off while items track them (doc 37, T33).
+        if (
+          (current.features.godowns && features.godowns === false) ||
+          (current.features.serials && features.serials === false)
+        ) {
           const books = await loadReportBooks(tx, req.firm.id);
           const blocked = featureSwitchOffBlocker(
             { ...books, godowns: await loadGodowns(tx, req.firm.id) },

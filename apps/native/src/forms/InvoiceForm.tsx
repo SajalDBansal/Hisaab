@@ -127,6 +127,8 @@ import {
 } from "./invoiceDraft";
 import { InvoiceExtras } from "./InvoiceExtras";
 import { GodownField } from "./GodownField";
+import { SerialInput, SerialPicker } from "./SerialFields";
+import { serialsInStock } from "@repo/core";
 import { useFeature } from "@/data/queries";
 import { usePriceLists, useSalespersons } from "@/data/catalogHooks";
 
@@ -387,6 +389,8 @@ export function InvoiceForm({
   const withSalesperson = carriesSalesperson(kind);
   // Godowns (doc 37, T32): one godown for the bill's goods, while the module is on.
   const godownsOn = useFeature("godowns");
+  // Serial numbers (doc 37, T33): tracked goods list or pick one per unit.
+  const serialsOn = useFeature("serials");
   const [godownId, setGodownId] = useState<string | undefined>(
     prefill?.lines?.find((l) => l.godownId)?.godownId,
   );
@@ -1227,6 +1231,36 @@ export function InvoiceForm({
                   />
                 )}
               </View>
+              {serialsOn && item?.trackSerials && kind === "purchase" ? (
+                <SerialInput
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
+              {serialsOn && item?.trackSerials && usesStock ? (
+                <SerialPicker
+                  available={serialsInStock(lotPool, l.itemId, godownId)}
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      stockLotId: undefined,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
               {kind === "purchase" && item && item.kind !== "service" ? (
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <TextField

@@ -57,7 +57,7 @@ export {
   type VoucherFilters,
 } from "./services/voucherService";
 export { reportService } from "./services/reportService";
-export { godownService } from "./services/godownService";
+export { godownService, serialService } from "./services/godownService";
 export { accountService } from "./services/accountService";
 export { gstService } from "./services/gstService";
 export {
@@ -154,3 +154,4 @@ export { checkInvoiceNumbers } from "./accounting/invoiceValidation";
 export * from "./dashboardLayout";
 export * from "./features";
 export * from "./accounting/godowns";
+export * from "./accounting/serials";

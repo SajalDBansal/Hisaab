@@ -23,6 +23,35 @@ export interface StockLot {
    * is outside the main godown. Missing = the whole lot is in the main godown.
    */
   godowns?: Record<string, number>;
+  /** Serial numbers in stock (doc 37, T33): serial -> godown key, oldest first. */
+  serials?: Record<string, string>;
+}
+
+/** One movement of a serial number (doc 37, T33), for the serial report. */
+export interface SerialEvent {
+  itemId: string;
+  serial: string;
+  voucherId: string;
+  number: string;
+  date: string;
+  type: string;
+  direction: "in" | "out" | "move";
+  /** Godown key after the movement (in, move) or before it (out). */
+  godownId: string;
+  lotId: string;
+}
+
+/** A serial number an entry can't move (doc 37, T33). */
+export interface SerialIssue {
+  voucherId: string;
+  serial: string;
+  message: string;
+}
+
+/** Collects serial movements and problems while lots are replayed. */
+export interface SerialWatch {
+  issues: SerialIssue[];
+  trail: SerialEvent[];
 }
 
 const quantity = (n: number) => Math.round(n * 1000) / 1000;
@@ -151,14 +180,132 @@ function restoreStock(
   return restored.reduce((sum, allocation) => sum + allocation.cost, 0);
 }
 
+/**
+ * Serial bookkeeping of one replay (doc 37, T33). Each lot keeps the serials in
+ * stock with their godown; units moved without serials take the oldest ones,
+ * so the serials always match the stock.
+ */
+function serialBook(item: Item, watch?: SerialWatch) {
+  const known = new Set<string>();
+  const event = (
+    v: Voucher,
+    serial: string,
+    direction: SerialEvent["direction"],
+    godownId: string,
+    lotId: string,
+  ) =>
+    watch?.trail.push({
+      itemId: item.id,
+      serial,
+      voucherId: v.id,
+      number: v.number,
+      date: v.date,
+      type: v.stockTransfer
+        ? "transfer"
+        : v.inventoryAdjustment
+          ? "adjustment"
+          : v.type,
+      direction,
+      godownId,
+      lotId,
+    });
+  const issue = (v: Voucher, serial: string, message: string) =>
+    watch?.issues.push({ voucherId: v.id, serial, message });
+  const oldest = (lot: StockLot, key: string, count: number) =>
+    Object.entries(lot.serials ?? {})
+      .filter(([, at]) => at === key)
+      .slice(0, Math.max(0, Math.round(count)))
+      .map(([serial]) => serial);
+  return {
+    /** New units: each serial must be new to this item. */
+    add(
+      v: Voucher,
+      lot: StockLot,
+      key: string,
+      serials?: string[],
+      fresh = true,
+    ) {
+      for (const serial of serials ?? []) {
+        if (fresh && known.has(serial))
+          issue(
+            v,
+            serial,
+            `Serial ${serial} of ${item.name} is already in your books.`,
+          );
+        else if (lot.serials?.[serial] !== undefined)
+          issue(
+            v,
+            serial,
+            `Serial ${serial} of ${item.name} is already in stock.`,
+          );
+        known.add(serial);
+        lot.serials = { ...lot.serials, [serial]: key };
+        event(v, serial, "in", key, lot.id);
+      }
+    },
+    /** Units leaving: the serials named, or the oldest ones in that godown. */
+    remove(
+      v: Voucher,
+      lots: { lot: StockLot; qty: number }[],
+      key: string,
+      serials?: string[],
+    ) {
+      if (!serials?.length) {
+        for (const { lot, qty } of lots)
+          for (const serial of oldest(lot, key, qty)) {
+            delete lot.serials![serial];
+            event(v, serial, "out", key, lot.id);
+          }
+        return;
+      }
+      for (const serial of serials) {
+        const found = lots.find(({ lot }) => lot.serials?.[serial] === key);
+        if (!found) {
+          issue(
+            v,
+            serial,
+            `Serial ${serial} of ${item.name} is not in stock${key === MAIN_GODOWN ? "" : " in this godown"}.`,
+          );
+          continue;
+        }
+        delete found.lot.serials![serial];
+        event(v, serial, "out", key, found.lot.id);
+      }
+    },
+    move(
+      v: Voucher,
+      lot: StockLot,
+      from: string,
+      to: string,
+      qty: number,
+      serials?: string[],
+    ) {
+      for (const serial of serials?.length ? serials : oldest(lot, from, qty)) {
+        if (lot.serials?.[serial] !== from) {
+          issue(
+            v,
+            serial,
+            `Serial ${serial} of ${item.name} is not in that godown.`,
+          );
+          continue;
+        }
+        lot.serials[serial] = to;
+        event(v, serial, "move", to, lot.id);
+      }
+    },
+  };
+}
+
 /** Replay stock by lot; legacy sales consume FIFO without rewriting their issued invoices. */
 export function stockLots(
   item: Item,
   vouchers: Voucher[],
   asOf?: string,
   costs?: Map<string, number>,
+  watch?: SerialWatch,
 ): StockLot[] {
   if (!tracksStock(item)) return [];
+  const serials = serialBook(item, watch);
   const openingBatch = item.batch
     ? {
         ...(item.batch.number ? { batchNumber: item.batch.number } : {}),
@@ -209,7 +356,9 @@ export function stockLots(
       for (const row of transfer.lines) {
         if (row.itemId !== item.id) continue;
         const lot = lots.find((l) => l.id === row.lotId);
-        if (lot) moveLot(lot, from, to, row.qty);
+        if (!lot) continue;
+        moveLot(lot, from, to, row.qty);
+        serials.move(v, lot, from, to, row.qty, row.serials);
       }
       continue;
     }
@@ -217,13 +366,18 @@ export function stockLots(
     if (adjustment?.itemId === item.id) {
       const lot = lots.find((row) => row.id === adjustment.lotId);
       if (lot) {
-        adjustLot(
-          lot,
-          godownKey(adjustment.godownId),
-          adjustment.quantity,
-          adjustment.value,
-        );
+        const key = godownKey(adjustment.godownId);
+        adjustLot(lot, key, adjustment.quantity, adjustment.value);
         if (lot.qty) lot.unitCost = lot.value / lot.qty;
+        if (adjustment.quantity > 0)
+          serials.add(v, lot, key, adjustment.serials);
+        else if (adjustment.quantity < 0)
+          serials.remove(
+            v,
+            [{ lot, qty: -adjustment.quantity }],
+            key,
+            adjustment.serials,
+          );
       }
       continue;
     }
@@ -260,6 +414,12 @@ export function stockLots(
             ? { godowns: { [godownKey(line.godownId)]: qty } }
             : {}),
         });
+        serials.add(
+          v,
+          lots[lots.length - 1],
+          godownKey(line.godownId),
+          line.serials,
+        );
         continue;
       }
       const source = v.againstId ? byId.get(v.againstId) : undefined;
@@ -277,6 +437,19 @@ export function stockLots(
           : qty;
         const prior = returned.get(sourceKey) ?? 0;
         const cost = restoreStock(lots, line, allocations, sourceQty, prior);
+        const back =
+          lots.find((l) => l.id === line.stockLotId) ?? allocations[0]?.lot;
+        if (back && line.serials?.length) {
+          const sold = new Set(source?.lines?.[sourceIndex]?.serials ?? []);
+          const wrong = line.serials.find((s) => !sold.has(s));
+          if (wrong)
+            watch?.issues.push({
+              voucherId: v.id,
+              serial: wrong,
+              message: `Serial ${wrong} wasn't sold on this bill.`,
+            });
+          serials.add(v, back, godownKey(line.godownId), line.serials, false);
+        }
         returned.set(sourceKey, quantity(prior + qty));
         costs?.set(`${v.id}:${index}`, cost);
         continue;
@@ -288,6 +461,7 @@ export function stockLots(
         lotId,
         v.type === "debit-note",
       );
+      serials.remove(v, used, godownKey(line.godownId), line.serials);
       consumed.set(`${v.id}:${index}`, used);
       costs?.set(
         `${v.id}:${index}`,
@@ -324,12 +498,13 @@ export function stockLotsFor(
   vouchers: Voucher[],
   asOf?: string,
   costs?: Map<string, number>,
+  watch?: SerialWatch,
 ): StockLot[][] {
   const byItem = vouchersByItem(
     asOf ? stockVouchersAsOf(vouchers, asOf) : vouchers,
   );
   return items.map((item) =>
-    stockLots(item, byItem.get(item.id) ?? [], undefined, costs),
+    stockLots(item, byItem.get(item.id) ?? [], undefined, costs, watch),
   );
 }
 
@@ -363,11 +538,13 @@ export function allocateStock(
   const pool = available.map((lot) => ({
     ...lot,
     ...(lot.godowns ? { godowns: { ...lot.godowns } } : {}),
+    ...(lot.serials ? { serials: { ...lot.serials } } : {}),
   }));
   const take = (lot: StockLot, line: InvoiceLine, qty: number) => {
     const stockCost =
       qty === lot.qty ? lot.value : Math.round(qty * lot.unitCost);
     adjustLot(lot, godownKey(line.godownId), -qty, -stockCost);
+    for (const serial of line.serials ?? []) delete lot.serials?.[serial];
     return { ...line, stockLotId: lot.id, stockCost, bookScope: lot.bookScope };
   };
   return lines.flatMap((line) => {
@@ -378,9 +555,10 @@ export function allocateStock(
         stockCost: _cost,
         batchNumber: _batch,
         expiryDate: _expiry,
+        serials: _serials,
         ...rest
       } = line;
-      void [_lot, _cost, _batch, _expiry];
+      void [_lot, _cost, _batch, _expiry, _serials];
       return [{ ...rest, bookScope: line.bookScope ?? serviceScope }];
     }
     const key = godownKey(line.godownId);
@@ -389,7 +567,33 @@ export function allocateStock(
       (l) => l.itemId === line.itemId && lotQtyIn(l, key) > 0,
     );
     const qty = baseQty(line);
-    if (line.stockLotId) {
+    let parts: { lot: StockLot; qty: number; serials?: string[] }[] = [];
+    if (line.serials?.length) {
+      // Serial numbers picked (doc 37, T33): each unit comes from its own lot.
+      for (const serial of line.serials) {
+        const lot = choices.find(
+          (l) =>
+            l.serials?.[serial] === key &&
+            (!line.stockLotId || l.id === line.stockLotId),
+        );
+        if (!lot)
+          throw new Error(
+            `Serial ${serial} is not in stock${inGodown} on this date.`,
+          );
+        const part = parts.find((p) => p.lot === lot);
+        if (part) {
+          part.qty = quantity(part.qty + 1);
+          part.serials!.push(serial);
+        } else parts.push({ lot, qty: 1, serials: [serial] });
+      }
+      if (quantity(parts.reduce((s, p) => s + p.qty, 0)) !== qty)
+        throw new Error(`Pick ${qty} serial numbers for this line.`);
+      if (
+        line.bookScope &&
+        parts.some((p) => p.lot.bookScope !== line.bookScope)
+      )
+        throw new Error(STOCK_BOOK_CHOICE_MESSAGE);
+    } else if (line.stockLotId) {
       const lot = choices.find((l) => l.id === line.stockLotId);
       if (!lot)
         throw new Error(
@@ -402,31 +606,32 @@ export function allocateStock(
           `Only ${lotQtyIn(lot, key)} units remain in ${lot.number}${inGodown}.`,
         );
       return [take(lot, line, qty)];
-    }
-    if (!choices.length)
-      throw new Error(
-        `No stock available${inGodown} on this date. Record the purchase first.`,
+    } else {
+      if (!choices.length)
+        throw new Error(
+          `No stock available${inGodown} on this date. Record the purchase first.`,
+        );
+      const scopes = [...new Set(choices.map((l) => l.bookScope))];
+      const scope =
+        line.bookScope ?? (scopes.length === 1 ? scopes[0] : undefined);
+      if (!scope) throw new Error(STOCK_BOOK_CHOICE_MESSAGE);
+      const fifo = choices.filter((l) => l.bookScope === scope);
+      const inStock = quantity(
+        fifo.reduce((sum, l) => sum + lotQtyIn(l, key), 0),
       );
-    const scopes = [...new Set(choices.map((l) => l.bookScope))];
-    const scope =
-      line.bookScope ?? (scopes.length === 1 ? scopes[0] : undefined);
-    if (!scope) throw new Error(STOCK_BOOK_CHOICE_MESSAGE);
-    const fifo = choices.filter((l) => l.bookScope === scope);
-    const inStock = quantity(
-      fifo.reduce((sum, l) => sum + lotQtyIn(l, key), 0),
-    );
-    if (qty > inStock)
-      throw new Error(
-        `Only ${inStock} units are in ${scope === "gst" ? "GST" : "non-GST"} stock${inGodown} on this date.`,
-      );
-    const parts: { lot: StockLot; qty: number }[] = [];
-    let left = qty;
-    for (const lot of fifo) {
-      if (left <= 0) break;
-      const used = quantity(Math.min(left, lotQtyIn(lot, key)));
-      parts.push({ lot, qty: used });
-      left = quantity(left - used);
+      if (qty > inStock)
+        throw new Error(
+          `Only ${inStock} units are in ${scope === "gst" ? "GST" : "non-GST"} stock${inGodown} on this date.`,
+        );
+      let left = qty;
+      for (const lot of fifo) {
+        if (left <= 0) break;
+        const used = quantity(Math.min(left, lotQtyIn(lot, key)));
+        parts.push({ lot, qty: used });
+        left = quantity(left - used);
+      }
     }
+    parts = parts.filter((p) => p.qty > 0);
     if (parts.length === 1) return [take(parts[0].lot, line, qty)];
     // Split in the unit the line was entered in; the flat discount follows quantity.
     const factor = line.per?.factor ?? 1;
@@ -454,7 +659,12 @@ export function allocateStock(
       }
       return take(
         part.lot,
-        { ...line, qty: partQty, discountAmount },
+        {
+          ...line,
+          qty: partQty,
+          discountAmount,
+          ...(part.serials ? { serials: part.serials } : {}),
+        },
         part.qty,
       );
     });

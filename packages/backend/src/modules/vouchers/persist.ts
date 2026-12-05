@@ -315,6 +315,7 @@ export async function saveChanges(
           batchNumber: l.batchNumber ?? null,
           expiryDate: l.expiryDate ?? null,
           godownId: l.godownId ?? null,
+          serials: l.serials?.length ? l.serials : null,
         })),
       );
     if (v.charges?.length)

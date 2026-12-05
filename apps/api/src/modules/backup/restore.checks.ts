@@ -7,6 +7,7 @@ import {
   isOrderType,
   bookScopeOf,
   stockLots,
+  serialIssues,
   godownKey,
   lotQtyIn,
   stockMovements,
@@ -1251,6 +1252,9 @@ function checkStock(data: FirmExportData, vouchers: CoreVoucher[]) {
     JSON.stringify(data.stockMovements.map(key).sort())
   )
     unsupported("Stored stock movements do not match the entries.");
+  // Serial numbers (doc 37, T33): each bought once, moved only while in stock.
+  if (checked(() => serialIssues(data.items.map(restoreItem), vouchers)).length)
+    unsupported("Serial numbers do not match the stock they move.");
 }
 
 function checkLoans(data: FirmExportData, vouchers: CoreVoucher[]) {

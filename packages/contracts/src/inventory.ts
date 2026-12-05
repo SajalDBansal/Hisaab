@@ -18,6 +18,8 @@ export const InventoryAdjustment = z.object({
   reversesId: Id.optional(),
   // The godown counted or damaged (doc 37, T32); missing = main.
   godownId: Id.optional(),
+  // Serials removed or added (doc 37, T33).
+  serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
 });
 
 export const InventoryAdjustmentInput = z
@@ -34,6 +36,8 @@ export const InventoryAdjustmentInput = z
     reason: requiredText("Enter a reason.", 300),
     // Counts and damage of one godown's stock (doc 37, T32); missing = main.
     godownId: Id.optional(),
+    // Serial-tracked items: the serials removed or added (doc 37, T33).
+    serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
   })
   .superRefine((input, ctx) => {
     const field = input.kind === "landed-cost" ? "amount" : "quantity";
@@ -92,6 +96,7 @@ export const StockTransferLine = z.object({
   itemId: Id,
   lotId: z.string().min(1).max(160),
   qty: Quantity.positive(),
+  serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
 });
 /** Lots moved between godowns at cost: a journal entry with no postings. */
 export const StockTransfer = z.object({
@@ -112,6 +117,7 @@ export const StockTransferInput = z.object({
         itemId: Id,
         qty: Quantity.positive("Enter how many to move."),
         lotId: z.string().min(1).max(160).optional(),
+        serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
       }),
     )
     .min(1, "Add at least one item to move.")
@@ -132,3 +138,33 @@ export type GodownInput = z.infer<typeof GodownInput>;
 export type GodownStockRow = z.infer<typeof GodownStockRow>;
 export type StockTransferInput = z.infer<typeof StockTransferInput>;
 export type StockTransferRow = z.infer<typeof StockTransferRow>;
+
+// ---------------------------------------------------------------------------
+// Serial / IMEI numbers (doc 37, T33)
+// ---------------------------------------------------------------------------
+
+export const SerialQuery = z.object({ search: z.string().max(60).optional() });
+export const SerialRow = z.object({
+  itemId: Id,
+  itemName: z.string(),
+  serial: z.string(),
+  status: z.enum(["in-stock", "sold", "out", "returned-to-supplier"]),
+  godownId: z.string().optional(),
+  godownName: z.string().optional(),
+  lotId: z.string(),
+  history: z.array(
+    z.object({
+      itemId: Id,
+      serial: z.string(),
+      voucherId: z.string(),
+      number: z.string(),
+      date: IsoDate,
+      type: z.string(),
+      direction: z.enum(["in", "out", "move"]),
+      godownId: z.string(),
+      godownName: z.string(),
+      lotId: z.string(),
+    }),
+  ),
+});
+export type SerialRow = z.infer<typeof SerialRow>;

@@ -11,12 +11,15 @@ import {
   GodownStockRow,
   StockTransferInput,
   StockTransferRow,
+  SerialQuery,
+  SerialRow,
 } from "@repo/contracts/src/inventory";
 import {
   can,
   cleanGodown,
   createStockTransfer,
   godownStock,
+  serialReport,
   stockTransferRows,
   type Role,
 } from "@repo/core";
@@ -173,6 +176,30 @@ export async function godownRoutes(app: FastifyInstance, { db }: { db: Db }) {
           books.vouchers,
           godowns,
           req.query.date,
+        );
+      }, readOnly),
+  );
+
+  // Serial-wise report (doc 37, T33): where each serial is, with its history.
+  typed.get(
+    "/inventory/serials",
+    {
+      preHandler: app.inFirm(),
+      schema: {
+        querystring: SerialQuery,
+        response: { 200: z.array(SerialRow) },
+      },
+    },
+    async (req) =>
+      db.transaction(async (tx) => {
+        await requireFeature(tx, req.firm.id, "serials");
+        const books = await loadReportBooks(tx, req.firm.id);
+        const godowns = await loadGodowns(tx, req.firm.id);
+        return serialReport(
+          books.items,
+          books.vouchers,
+          godowns,
+          req.query.search,
         );
       }, readOnly),
   );

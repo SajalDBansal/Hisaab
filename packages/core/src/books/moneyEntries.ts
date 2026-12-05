@@ -12,6 +12,7 @@ import {
   type StockTransferInput,
 } from "../accounting/godowns";
 import { assertLotsAvailable } from "../accounting/stockLots";
+import { assertSerials } from "../accounting/serials";
 import type {
   InventoryAdjustment,
   ISODate,
@@ -203,6 +204,7 @@ export function createStockTransfer(
     [...db.vouchers, trial],
     transfer.lines.map((l) => l.lotId),
   );
+  assertSerials(db.items, [...db.vouchers, trial], trial);
   const voucher = recordJournal(
     db,
     {

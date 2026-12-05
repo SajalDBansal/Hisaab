@@ -23,6 +23,7 @@ import {
   stockLotsFor,
 } from "./stockLots";
 import { tracksStock } from "./stockInputs";
+import { cleanSerials, needsSerials, serialSwitchOffBlocker } from "./serials";
 
 /** What the godown form sends. */
 export interface GodownInput {
@@ -219,8 +220,12 @@ export function featureSwitchOffBlocker(
   before: Partial<Record<string, unknown>> | null | undefined,
   after: Partial<Record<string, unknown>>,
 ): string | null {
-  if (featureOn(before, "godowns") && !featureOn(after, "godowns"))
-    return godownSwitchOffBlocker(db);
+  if (featureOn(before, "godowns") && !featureOn(after, "godowns")) {
+    const blocked = godownSwitchOffBlocker(db);
+    if (blocked) return blocked;
+  }
+  if (featureOn(before, "serials") && !featureOn(after, "serials"))
+    return serialSwitchOffBlocker(db.items);
   return null;
 }
 
@@ -230,7 +235,7 @@ export interface StockTransferInput {
   fromGodownId?: ID;
   toGodownId?: ID;
   /** Without `lotId`, stock moves oldest first from the source godown. */
-  lines: { itemId: ID; qty: number; lotId?: string }[];
+  lines: { itemId: ID; qty: number; lotId?: string; serials?: string[] }[];
   reason?: string;
 }
 
@@ -269,6 +274,45 @@ export function prepareStockTransfer(
   const lines: StockTransferLine[] = [];
   input.lines.forEach((line, index) => {
     const item = items[index];
+    // Serial-tracked goods move by serial number (doc 37, T33).
+    const serials = cleanSerials(line.serials);
+    if (serials.length && !needsSerials(db, item))
+      throw new Error(`${item.name} doesn't track serial numbers.`);
+    if (needsSerials(db, item) && serials.length !== line.qty)
+      throw new Error(
+        `List ${line.qty} serial number${line.qty === 1 ? "" : "s"} of ${item.name} to move (${serials.length} given).`,
+      );
+    for (const serial of serials) {
+      const lot = pool.find(
+        (l) =>
+          l.itemId === item.id &&
+          (!line.lotId || l.id === line.lotId) &&
+          l.serials?.[serial] === from,
+      );
+      if (!lot)
+        throw new Error(
+          `Serial ${serial} is not in ${godownName(db.godowns, from)} on this date.`,
+        );
+      const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
+      godowns[from] = quantity((godowns[from] ?? 0) - 1);
+      godowns[to] = quantity((godowns[to] ?? 0) + 1);
+      lot.godowns = godowns;
+      lot.serials![serial] = to;
+      const same = lines.find(
+        (l) => l.itemId === item.id && l.lotId === lot.id,
+      );
+      if (same) {
+        same.qty = quantity(same.qty + 1);
+        same.serials = [...(same.serials ?? []), serial];
+      } else
+        lines.push({
+          itemId: item.id,
+          lotId: lot.id,
+          qty: 1,
+          serials: [serial],
+        });
+    }
+    if (serials.length) return;
     const lots = pool.filter(
       (lot) =>
         lot.itemId === item.id &&

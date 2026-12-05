@@ -14,6 +14,9 @@ import {
   missingVariants,
   variantItem,
 } from "@repo/core";
+import { loadReportBooks } from "@repo/backend/modules/reports/books";
+import { loadFirmFeatures } from "@repo/backend/modules/features/features.repo";
+import { trackSerialsBlocker } from "@repo/core";
 import { loadCustomFieldDefs } from "@repo/backend/modules/customFields/customFields.repo";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
@@ -185,6 +188,24 @@ async function validated(
     } catch (e) {
       problems.customFields = (e as Error).message;
     }
+
+  // Serial numbers (doc 37, T33): not sent (older app) = keep what is stored;
+  // starting to track needs the module on and no stock in hand.
+  if (item.trackSerials === undefined && current?.trackSerials)
+    item.trackSerials = true;
+  if (item.trackSerials && !current?.trackSerials) {
+    const books = await loadReportBooks(db, firmId);
+    const rule = trackSerialsBlocker(
+      {
+        items: books.items,
+        vouchers: books.vouchers,
+        firmFeatures: await loadFirmFeatures(db, firmId),
+      },
+      books.items.find((i) => i.id === current?.id),
+      item,
+    );
+    if (rule) problems.trackSerials = rule;
+  }
 
   const error = invalidFields(problems);
   if (error) throw error;

@@ -27,6 +27,7 @@ import { bookScopeOf } from "../accounting/bookScope";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { tracksStock } from "../accounting/stockInputs";
 import { checkLineGodowns } from "../accounting/godowns";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { belowMinimum, belowMinimumMessage } from "../accounting/stockPolicy";
 import {
   itemTaxType,
@@ -288,12 +289,18 @@ export function billParts(
     return rest;
   };
   const lines: InvoiceLine[] = applyGstMode(
-    checkLineGodowns(
+    checkLineSerials(
       db,
-      input.lines.map((line) =>
-        keepBatch(savedLineDetails(db, line, previousLines)),
+      checkLineGodowns(
+        db,
+        input.lines.map((line) =>
+          keepBatch(savedLineDetails(db, line, previousLines)),
+        ),
+        type === "purchase",
+        previousLines,
       ),
-      type === "purchase",
+      // Serial-tracked goods list one serial per unit on bills (doc 37, T33).
+      type === "purchase" || type === "sale",
       previousLines,
     ),
     mode,
@@ -489,6 +496,7 @@ function createInvoice(
     [...stockForInvoice(db, input), invoice],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  assertSerials(db.items, [...stockForInvoice(db, input), invoice], invoice);
   // Stock control (doc 37, T37): "block" refuses a new sale leaving goods under their minimum.
   if (
     type === "sale" &&

@@ -40,6 +40,7 @@ import { useGstMode } from "@/data/gstMode";
 import { AttachmentPicker } from "@/documents/AttachmentPicker";
 import { useFinancialAttachments } from "@/documents/useFinancialAttachments";
 import { GodownField } from "@/forms/GodownField";
+import { SerialPicker } from "@/forms/SerialFields";
 
 const REASONS = [
   "Damaged",
@@ -155,6 +156,11 @@ function NoteForm({
   const [godownId, setGodownId] = useState<string | undefined>(
     bill.lines?.find((l) => l.godownId)?.godownId,
   );
+  // Serial numbers coming back / going back (doc 37, T33), by bill line.
+  const serialsOn = useFeature("serials");
+  const [serials, setSerials] = useState<Record<number, string[]>>({});
+  const lineSerials = (index: number) =>
+    serialsOn ? (bill.lines?.[index]?.serials ?? []) : [];
   const [date, setDate] = useState(today());
   // A return can't be dated before its bill
   const minDate =
@@ -209,6 +215,7 @@ function NoteForm({
             qty: l.take,
             // "main" is said outright: no godown means the bill's own.
             ...(godownsOn ? { godownId: godownId ?? "main" } : {}),
+            ...(serials[l.index]?.length ? { serials: serials[l.index] } : {}),
           })),
           reason: reasonText,
         },
@@ -289,6 +296,17 @@ function NoteForm({
               Billed {l.qty} {l.unit} × {formatINR(l.rate)}
               {l.returned ? ` · already returned ${l.returned}` : ""}
             </Txt>
+            {l.returnable > 0 && lineSerials(l.index).length ? (
+              <SerialPicker
+                label="Serial numbers returned"
+                available={lineSerials(l.index)}
+                value={serials[l.index] ?? []}
+                onChange={(picked) => {
+                  setSerials({ ...serials, [l.index]: picked });
+                  setQty({ ...qty, [l.index]: String(picked.length || "") });
+                }}
+              />
+            ) : null}
             {l.returnable > 0 ? (
               <View
                 style={{

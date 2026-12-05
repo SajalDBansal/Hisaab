@@ -215,6 +215,7 @@ export async function hydrateVouchers(
         batchNumber: undef(l.batchNumber),
         expiryDate: undef(l.expiryDate),
         godownId: undef(l.godownId),
+        serials: l.serials?.length ? l.serials : undefined,
       })),
       charges: charges?.map((c) => ({
         name: c.name,

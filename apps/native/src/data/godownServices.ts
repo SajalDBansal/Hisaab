@@ -4,8 +4,9 @@ import {
   Godown,
   GodownStockRow,
   StockTransferRow,
+  SerialRow,
 } from "@repo/contracts/src/inventory";
-import type { godownService } from "@repo/core";
+import type { godownService, serialService } from "@repo/core";
 import type { Client } from "./client";
 import { matchVersion } from "./masterServices";
 
@@ -30,5 +31,16 @@ export function godownServices(client: Client): typeof godownService {
     transfers: () => request("/inventory/transfers", z.array(StockTransferRow)),
     transfer: (input) =>
       request("/inventory/transfers", Voucher, { body: input }),
+  };
+}
+
+/** Serial-wise report (doc 37, T33) against the API. */
+export function serialServices(client: Client): typeof serialService {
+  return {
+    report: (search?: string) =>
+      client.request(
+        `/inventory/serials${search ? `?search=${encodeURIComponent(search)}` : ""}`,
+        z.array(SerialRow),
+      ),
   };
 }

@@ -8,6 +8,52 @@ import type {
 import { challanMovesStock } from "./challans";
 import type { Books } from "./generalLedger";
 import { acc, describeAccount, groupInfo } from "./accounts";
+import { assertSerials, cleanSerials, needsSerials } from "./serials";
+
+/**
+ * The serials a count or loss of a serial-tracked item moves (doc 37, T33):
+ * one per unit removed or added, checked against the stock they leave or the
+ * serials already in the books.
+ */
+function serialsMoved(
+  books: Books,
+  item: Item,
+  input: StockAdjustmentInput,
+  difference: number,
+): { serials?: string[] } {
+  const serials = cleanSerials(input.serials);
+  if (!needsSerials(books, item) || input.kind === "landed-cost") {
+    if (serials.length)
+      throw new Error(`${item.name} doesn't track serial numbers.`);
+    return {};
+  }
+  const units = Math.abs(difference);
+  if (serials.length !== units)
+    throw new Error(
+      `List ${units} serial number${units === 1 ? "" : "s"} of ${item.name} ${difference < 0 ? "removed" : "added"} (${serials.length} given).`,
+    );
+  const trial: Voucher = {
+    id: "adjustment-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    createdAt: new Date().toISOString(),
+    inventoryAdjustment: {
+      kind: input.kind,
+      itemId: item.id,
+      lotId: input.lotId,
+      quantity: difference,
+      value: 0,
+      reason: input.reason,
+      ...(input.godownId ? { godownId: input.godownId } : {}),
+      serials,
+    },
+  };
+  assertSerials(books.items, [...books.vouchers, trial], trial);
+  return { serials };
+}
 import { godownKey, lotQtyIn, MAIN_GODOWN, stockLots } from "./stockLots";
 
 export interface StockAdjustmentInput {
@@ -23,6 +69,8 @@ export interface StockAdjustmentInput {
   reason: string;
   /** The godown counted or damaged (doc 37, T32); missing = main. */
   godownId?: string;
+  /** Serials removed (loss, count down) or added (count up), doc 37 T33. */
+  serials?: string[];
 }
 
 const quantity = (value: number) => Math.round(value * 1000) / 1000;
@@ -136,6 +184,7 @@ export function prepareStockAdjustment(
     ...(input.kind !== "landed-cost" && key !== MAIN_GODOWN
       ? { godownId: key }
       : {}),
+    ...serialsMoved(books, item, input, difference),
   };
   return {
     movement,
