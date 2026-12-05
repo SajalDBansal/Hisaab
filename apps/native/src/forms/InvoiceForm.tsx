@@ -133,7 +133,6 @@ import { InvoiceExtras } from "./InvoiceExtras";
 import { GodownField } from "./GodownField";
 import { SerialInput, SerialPicker } from "./SerialFields";
 import { serialsInStock } from "@repo/core";
-import { useFeature } from "@/data/queries";
 import { usePriceLists, useSalespersons } from "@/data/catalogHooks";
 
 /** Bills, plus estimates and orders (same form, no payment and no posting). */
