@@ -7,6 +7,12 @@ import { checkRefund, refundType } from "../accounting/refunds";
 import { today } from "../dates";
 import { UNREGISTERED_SUPPLIER_GST_MESSAGE } from "../accounting/taxType";
 import { captureVoucherSnapshot } from "../accounting/voucherSnapshot";
+import {
+  prepareStockTransfer,
+  type StockTransferInput,
+} from "../accounting/godowns";
+import { assertLotsAvailable } from "../accounting/stockLots";
+import { assertSerials } from "../accounting/serials";
 import type {
   InventoryAdjustment,
   ISODate,
@@ -166,6 +172,46 @@ export function createInventoryJournal(
     ? recordJournal(db, input, 0, {})
     : createJournal(db, input);
   voucher.inventoryAdjustment = movement;
+  return voucher;
+}
+
+/**
+ * A stock transfer between godowns (doc 37, T32): a journal entry with no
+ * postings that moves lots at cost. Later entries must still find their stock.
+ */
+export function createStockTransfer(
+  db: Db,
+  input: StockTransferInput,
+  options: CreateOptions = {},
+): Voucher {
+  const transfer = prepareStockTransfer(db, input);
+  const trial: Voucher = {
+    id: "transfer-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    stockTransfer: transfer,
+    createdAt: new Date().toISOString(),
+  };
+  assertLotsAvailable(
+    db.items,
+    [...db.vouchers, trial],
+    transfer.lines.map((l) => l.lotId),
+  );
+  assertSerials(db.items, [...db.vouchers, trial], trial);
+  const voucher = recordJournal(
+    db,
+    {
+      date: input.date,
+      narration: transfer.reason ?? "Stock transfer",
+      lines: [],
+    },
+    0,
+    options,
+  );
+  voucher.stockTransfer = transfer;
   return voucher;
 }
 

@@ -281,6 +281,41 @@ export interface Item {
   openingBookScope?: BookScope;
   openingLots?: OpeningStockLot[];
   batch?: { number: string; expiry: ISODate };
+  /**
+   * Minimum stock per godown (doc 37, T32), by godown id ("main" for the main
+   * godown). Used only while the godowns module is on.
+   */
+  godownLevels?: Record<string, number>;
+  /** Each unit has a serial / IMEI number (doc 37, T33), while the serials module is on. */
+  trackSerials?: boolean;
+}
+
+/** A place stock is kept (doc 37, T32). The main godown is built in and not stored. */
+export interface Godown {
+  id: ID;
+  name: string;
+  address?: string;
+  /** Switched-off godowns can't take new stock; their stock can still move out. */
+  active: boolean;
+  version?: number;
+}
+
+/** One lot's stock moved between godowns at cost; no ledger postings (doc 37, T32). */
+export interface StockTransferLine {
+  itemId: ID;
+  lotId: string;
+  qty: number;
+  /** Serial numbers moved (doc 37, T33). */
+  serials?: string[];
+}
+
+/** A stock transfer: a journal entry with no postings that moves lots between godowns. */
+export interface StockTransfer {
+  /** Missing = the main godown. */
+  fromGodownId?: ID;
+  toGodownId?: ID;
+  lines: StockTransferLine[];
+  reason?: string;
 }
 
 /** A unit of measure the firm uses, e.g. Nos, Kg, Tray. */
@@ -314,6 +349,10 @@ export interface InventoryAdjustment {
   value: Paise;
   reason: string;
   reversesId?: ID;
+  /** The godown whose stock was counted or damaged (doc 37, T32); missing = main. */
+  godownId?: ID;
+  /** Serial numbers removed (loss, count down) or added (count up), doc 37 T33. */
+  serials?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -396,6 +435,16 @@ export interface InvoiceLine {
   /** Purchases: the batch bought and when it expires (doc 37, T38); carried by its stock lot. */
   batchNumber?: string;
   expiryDate?: ISODate;
+  /**
+   * Godown the stock comes from (sales, challans, debit notes) or goes into
+   * (purchases, credit notes), doc 37 T32. Missing = the main godown.
+   */
+  godownId?: ID;
+  /**
+   * Serial / IMEI numbers of the units on the line (doc 37, T33): bought,
+   * sold, returned or sent back. One per base unit for serial-tracked items.
+   */
+  serials?: string[];
   itemId: ID;
   /** Quantity as entered: in the item's base unit, or in `per.unit` when set (e.g. 2 Box). */
   qty: number;
@@ -496,6 +545,8 @@ export interface Voucher {
   /** Header custom field values by field key (doc 37, T07). */
   customFields?: CustomFieldValues;
   inventoryAdjustment?: InventoryAdjustment;
+  /** Stock transfers between godowns (doc 37, T32): a journal with no postings. */
+  stockTransfer?: StockTransfer;
   delivery?: DeliverySnapshot;
   commission?: CommissionSnapshot;
   fulfillmentManaged?: boolean;
@@ -836,7 +887,14 @@ export interface NewNoteInput {
   againstId: ID;
   date: ISODate;
   /** `index` is the line's position on the original bill; `qty` is in that line's unit. */
-  lines: { index: number; qty: number }[];
+  lines: {
+    index: number;
+    qty: number;
+    /** Credit notes: the godown the goods come back into; debit notes: where they leave from. */
+    godownId?: ID;
+    /** Serial numbers coming back / going back (doc 37, T33). */
+    serials?: string[];
+  }[];
   reason: string;
   narration?: string;
 }

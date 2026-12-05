@@ -232,7 +232,17 @@ export function remapBooks(source: FirmExportData, name: string) {
   for (const row of data.voucherLines) {
     row.stockLotId = ids.lot(row.stockLotId, row.itemId);
     row.itemId = ids.id(row.itemId);
+    if (row.godownId) row.godownId = ids.id(row.godownId);
   }
+  // Per-godown minimums (doc 37, T32) are keyed by godown id ("main" stays).
+  for (const row of data.items)
+    if (row.godownLevels)
+      row.godownLevels = Object.fromEntries(
+        Object.entries(row.godownLevels).map(([key, qty]) => [
+          key === "main" ? key : ids.id(key),
+          qty,
+        ]),
+      );
   for (const row of data.stockMovements) row.itemId = ids.id(row.itemId);
   for (const row of [...data.journalLines, ...data.postings])
     row.account = ids.account(row.account);

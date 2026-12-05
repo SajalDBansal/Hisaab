@@ -63,6 +63,7 @@ import { yearEndRoutes } from "./modules/settings/yearEnd";
 import { importRoutes } from "./modules/imports/imports.routes";
 import { loanRoutes } from "./modules/loans/loans.routes";
 import { inventoryRoutes } from "./modules/inventory/inventory.routes";
+import { godownRoutes } from "./modules/inventory/godowns.routes";
 import { settlementRoutes } from "./modules/settlements/settlements.routes";
 import { associateRoutes } from "./modules/associates/associates.routes";
 import { orderFulfillmentRoutes } from "./modules/order-fulfillment/orderFulfillment.routes";
@@ -225,6 +226,7 @@ export async function buildApp({
   });
   await app.register(loanRoutes, { db, prefix: "/v1" });
   await app.register(inventoryRoutes, { db, prefix: "/v1" });
+  await app.register(godownRoutes, { db, prefix: "/v1" });
   await app.register(settlementRoutes, { db, prefix: "/v1" });
   await app.register(associateRoutes, { db, prefix: "/v1" });
   await app.register(orderFulfillmentRoutes, {

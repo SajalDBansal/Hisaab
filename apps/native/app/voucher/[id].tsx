@@ -3,6 +3,9 @@ import { useSalespersons } from "@/data/catalogHooks";
 import { useState } from "react";
 import { View } from "react-native";
 import { CancelSheet } from "@/forms/CancelSheet";
+import { StockTransferCard } from "@/forms/StockTransferCard";
+import { useGodowns } from "@/data/godownHooks";
+import { godownName } from "@repo/core";
 import { VoucherAttachments } from "@/documents/VoucherAttachments";
 
 /** Button text for turning an estimate / order into something else. */
@@ -154,6 +157,9 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
     ? (salespersons.data?.rows.find((s) => s.id === v.salespersonId)?.name ??
       "")
     : "";
+  // Godown of the bill's goods (doc 37, T32); shown only when one was named.
+  const godowns = useGodowns();
+  const lineGodown = v.lines?.find((l) => l.godownId)?.godownId;
   const { role } = useData();
   const customDefs = useCustomFields().data;
   const canWrite = canManageVoucher(role, v.type);
@@ -341,7 +347,10 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
               onPress={() => router.push(`/print/${v.id}?cheque=1` as Href)}
             />
           ) : null}
-          {isRecurringType(v.type) && !v.settlementKind ? (
+          {isRecurringType(v.type) &&
+          !v.settlementKind &&
+          !v.stockTransfer &&
+          !v.inventoryAdjustment ? (
             <Button
               label="Repeat"
               size="sm"
@@ -416,11 +425,13 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           </Txt>
         ) : (
           <Txt variant="heading">
-            {v.type === "journal"
-              ? "Journal entry"
-              : v.type === "contra"
-                ? "Money moved between accounts"
-                : (v.expenseHead ?? "Expense")}
+            {v.stockTransfer
+              ? "Stock transfer"
+              : v.type === "journal"
+                ? "Journal entry"
+                : v.type === "contra"
+                  ? "Money moved between accounts"
+                  : (v.expenseHead ?? "Expense")}
           </Txt>
         )}
         {v.supplierInvoiceNo ? (
@@ -431,6 +442,11 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         {salesperson ? (
           <Txt variant="small" tone="body">
             Salesperson {salesperson}
+          </Txt>
+        ) : null}
+        {lineGodown ? (
+          <Txt variant="small" tone="body">
+            Godown {godownName(godowns.data, lineGodown)}
           </Txt>
         ) : null}
         <Money
@@ -605,7 +621,11 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
             </View>
           ) : null}
         </>
-      ) : v.type === "journal" ? null : v.type === "contra" ? (
+      ) : v.type === "journal" ? (
+        v.stockTransfer ? (
+          <StockTransferCard transfer={v.stockTransfer} />
+        ) : null
+      ) : v.type === "contra" ? (
         <Card style={{ gap: 0 }}>
           <KeyValue label="From" value={d.ledgerName ?? ""} />
           <KeyValue label="To" value={d.toLedgerName ?? ""} />
@@ -671,7 +691,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         entity="voucher"
         values={v.customFields}
       />
-      {v.narration ? (
+      {v.narration && !v.stockTransfer ? (
         <Txt variant="small" tone="charcoal">
           {v.narration}
         </Txt>

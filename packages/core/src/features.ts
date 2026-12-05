@@ -83,3 +83,11 @@ export const featureOn = (
 /** The message used when a switched-off module is used anyway. */
 export const featureOffMessage = (key: FeatureKey) =>
   `${FEATURE_INFO[key].title} is switched off. Turn it on in Settings → Features.`;
+
+/** Thrown when a switched-off module is used; the API answers FEATURE_OFF (409). */
+export class FeatureOffError extends Error {
+  constructor(readonly key: FeatureKey) {
+    super(featureOffMessage(key));
+    this.name = "FeatureOffError";
+  }
+}

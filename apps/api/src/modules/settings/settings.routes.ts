@@ -23,6 +23,8 @@ import { AppError } from "@repo/backend/lib/app-error";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
 import { loadBranding } from "@repo/backend/modules/branding/branding.repo";
 import { loadFirmFeatures } from "@repo/backend/modules/features/features.repo";
+import { loadGodowns } from "@repo/backend/modules/godowns/godowns.repo";
+import { featureSwitchOffBlocker } from "@repo/core";
 import { loadSalesControls } from "@repo/backend/modules/salesControls/salesControls.repo";
 import { withFirmWrite } from "@repo/backend/lib/firm-write";
 import { expectedVersion } from "@repo/backend/modules/masters/shared";
@@ -158,6 +160,20 @@ export async function settingsRoutes(
             409,
           );
         const features = { ...current.features, ...req.body };
+        // Godowns can't go off while stock sits outside the main godown (doc 37, T32).
+        // Serials can't go off while items track them (doc 37, T33).
+        if (
+          (current.features.godowns && features.godowns === false) ||
+          (current.features.serials && features.serials === false)
+        ) {
+          const books = await loadReportBooks(tx, req.firm.id);
+          const blocked = featureSwitchOffBlocker(
+            { ...books, godowns: await loadGodowns(tx, req.firm.id) },
+            current.features,
+            features,
+          );
+          if (blocked) throw new AppError("FEATURE_IN_USE", blocked, 409);
+        }
         await tx
           .insert(schema.firmFeatures)
           .values({ firmId: req.firm.id, features })

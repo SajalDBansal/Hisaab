@@ -13,6 +13,7 @@ import type {
   AuditChange,
   AuditEntry,
   Firm,
+  Godown,
   ID,
   InvoiceSettings,
   ISODate,
@@ -40,6 +41,8 @@ export interface Db {
   branding?: { logo: string | null; signature: string | null; version: number };
   /** TDS and TCS sections master (doc 37, T29); missing = the common sections. */
   taxSections?: { sections: TaxSection[]; version: number };
+  /** Godowns other than the built-in main godown (doc 37, T32). */
+  godowns?: Godown[];
   /** Optional modules switched on in Settings → Features (doc 37, Phase 3). */
   firmFeatures?: {
     features: Partial<Record<string, boolean>>;

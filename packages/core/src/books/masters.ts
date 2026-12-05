@@ -1,4 +1,5 @@
 /** Parties and items. */
+import { trackSerialsBlocker } from "../accounting/serials";
 import { priceListSideOf } from "../priceLists";
 import { gstModeOf } from "../accounting/gstMode";
 import { storedCustomValues } from "../customFields";
@@ -145,6 +146,8 @@ export function cleanItem(input: ItemInput): ItemInput {
     kind: input.kind === "service" ? "service" : "goods",
     notForSale: input.notForSale || undefined,
     maxStock: input.maxStock || undefined,
+    // Serial numbers (doc 37, T33) are for goods only.
+    trackSerials: (input.trackSerials && input.kind !== "service") || undefined,
     tags: cleanTags(input.tags),
     altUnit: input.altUnit?.name.trim()
       ? { name: input.altUnit.name.trim(), factor: input.altUnit.factor }
@@ -174,6 +177,8 @@ export function createItem(db: Db, input: ItemInput): Item {
   );
   if (problem) throw new Error(problem);
   checkItemUnits(db, i);
+  const serialRule = trackSerialsBlocker(db, undefined, i);
+  if (serialRule) throw new Error(serialRule);
   i.customFields = storedCustomValues(
     db.customFieldDefs,
     "item",
@@ -200,6 +205,8 @@ export function updateItem(db: Db, id: ID, input: ItemInput): Item {
   const problem = firstError(checkItem(i, db.items, id, gstModeOf(db.firm)));
   if (problem) throw new Error(problem);
   checkItemUnits(db, i, item);
+  const serialRule = trackSerialsBlocker(db, item, i);
+  if (serialRule) throw new Error(serialRule);
   i.customFields = storedCustomValues(
     db.customFieldDefs,
     "item",

@@ -26,6 +26,8 @@ import { saleMargin, type SaleMargin } from "../accounting/saleMargin";
 import { bookScopeOf } from "../accounting/bookScope";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { tracksStock } from "../accounting/stockInputs";
+import { checkLineGodowns } from "../accounting/godowns";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { belowMinimum, belowMinimumMessage } from "../accounting/stockPolicy";
 import {
   itemTaxType,
@@ -273,22 +275,35 @@ export function billParts(
   const side = sideOf(type) ?? "sale";
   // Batch and expiry belong to goods bought (doc 37, T38).
   const keepBatch = (line: InvoiceLine): InvoiceLine => {
-    if (
-      type === "purchase" &&
-      tracksStock(db.items.find((i) => i.id === line.itemId))
-    )
+    const goods = tracksStock(db.items.find((i) => i.id === line.itemId));
+    // A godown (doc 37, T32) belongs to goods only.
+    const { godownId: _g, ...plain } = line;
+    void _g;
+    const kept = goods ? line : plain;
+    if (type === "purchase" && goods)
       return {
-        ...line,
+        ...kept,
         batchNumber: line.batchNumber?.trim() || undefined,
         expiryDate: line.expiryDate || undefined,
       };
-    const { batchNumber: _b, expiryDate: _e, ...rest } = line;
+    const { batchNumber: _b, expiryDate: _e, ...rest } = kept;
     void [_b, _e];
     return rest;
   };
   const lines: InvoiceLine[] = applyGstMode(
-    input.lines.map((line) =>
-      keepBatch(savedLineDetails(db, line, previousLines)),
+    checkLineSerials(
+      db,
+      checkLineGodowns(
+        db,
+        input.lines.map((line) =>
+          keepBatch(savedLineDetails(db, line, previousLines)),
+        ),
+        type === "purchase",
+        previousLines,
+      ),
+      // Serial-tracked goods list one serial per unit on bills (doc 37, T33).
+      type === "purchase" || type === "sale",
+      previousLines,
     ),
     mode,
     side,
@@ -486,6 +501,7 @@ function createInvoice(
     [...stockForInvoice(db, input), invoice],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  assertSerials(db.items, [...stockForInvoice(db, input), invoice], invoice);
   // Stock control (doc 37, T37): "block" refuses a new sale leaving goods under their minimum.
   if (
     type === "sale" &&

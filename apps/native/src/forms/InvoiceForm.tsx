@@ -130,6 +130,10 @@ import {
   type LineDraft,
 } from "./invoiceDraft";
 import { InvoiceExtras } from "./InvoiceExtras";
+import { GodownField } from "./GodownField";
+import { SerialInput, SerialPicker } from "./SerialFields";
+import { serialsInStock } from "@repo/core";
+import { useFeature } from "@/data/queries";
 import { usePriceLists, useSalespersons } from "@/data/catalogHooks";
 
 /** Bills, plus estimates and orders (same form, no payment and no posting). */
@@ -387,6 +391,13 @@ export function InvoiceForm({
   // Salesperson (doc 37, T10): the saved one, else the one made from, else
   // the logged-in member's own salesperson on a new entry.
   const withSalesperson = carriesSalesperson(kind);
+  // Godowns (doc 37, T32): one godown for the bill's goods, while the module is on.
+  const godownsOn = useFeature("godowns");
+  // Serial numbers (doc 37, T33): tracked goods list or pick one per unit.
+  const serialsOn = useFeature("serials");
+  const [godownId, setGodownId] = useState<string | undefined>(
+    prefill?.lines?.find((l) => l.godownId)?.godownId,
+  );
   const salespersons = useSalespersons();
   const [salespersonId, setSalespersonId] = useState<string | undefined>(
     prefill?.salespersonId,
@@ -453,7 +464,10 @@ export function InvoiceForm({
           : "gst"
         : (lot?.bookScope ??
           (booksFor(l.itemId).length > 1 ? sellFrom : undefined));
-    return invoiceDraftLine(l, itemFor(l), bookScope);
+    const line = invoiceDraftLine(l, itemFor(l), bookScope);
+    return godownsOn && godownId && itemFor(l)?.kind !== "service"
+      ? { ...line, godownId }
+      : line;
   });
   // Composition sales and firms without GST: no GST on the bill
   const invoiceLines = applyGstMode(rawLines, taxMode, side).map((l) =>
@@ -974,6 +988,23 @@ export function InvoiceForm({
         onChange={setCustomValues}
       />
       <AttachmentPicker {...attachments} />
+      {kind === "sale" || kind === "purchase" || challanStock ? (
+        <GodownField
+          label={
+            kind === "purchase"
+              ? "Godown (goods go into)"
+              : "Godown (goods leave from)"
+          }
+          value={godownId}
+          onChange={(id) => {
+            setGodownId(id);
+            // A chosen batch belongs to the old godown's stock.
+            setLines((rows) =>
+              rows.map((r) => ({ ...r, stockLotId: undefined })),
+            );
+          }}
+        />
+      ) : null}
       {withSalesperson && salespersonOptions.length > 0 ? (
         <SelectField
           label="Salesperson"
@@ -1227,6 +1258,36 @@ export function InvoiceForm({
                   />
                 )}
               </View>
+              {serialsOn && item?.trackSerials && kind === "purchase" ? (
+                <SerialInput
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
+              {serialsOn && item?.trackSerials && usesStock ? (
+                <SerialPicker
+                  available={serialsInStock(lotPool, l.itemId, godownId)}
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      stockLotId: undefined,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
               {kind === "purchase" && item && item.kind !== "service" ? (
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <TextField

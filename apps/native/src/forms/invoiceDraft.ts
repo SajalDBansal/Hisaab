@@ -5,6 +5,7 @@ import {
   type BillDiscountInput,
   type ChargeHead,
   baseQty,
+  godownKey,
   itemTaxType,
   parseRupees,
   thousandths,
@@ -30,6 +31,8 @@ export interface LineDraft {
   /** Purchases of goods: batch bought and its expiry (doc 37, T38). */
   batchNumber?: string;
   expiryDate?: string;
+  /** Serial / IMEI numbers of the units (doc 37, T33). */
+  serials?: string[];
 }
 
 export function invoiceDrafts(voucher: Voucher, editing: boolean): LineDraft[] {
@@ -48,6 +51,7 @@ export function invoiceDrafts(voucher: Voucher, editing: boolean): LineDraft[] {
     saved: editing ? line : undefined,
     batchNumber: line.batchNumber,
     expiryDate: line.expiryDate,
+    serials: line.serials,
   }));
 }
 
@@ -105,6 +109,7 @@ export function invoiceDraftLine(
     per: draft.inAlt ? invoiceDraftUnit(draft, item) : undefined,
     batchNumber: draft.batchNumber?.trim() || undefined,
     expiryDate: draft.expiryDate || undefined,
+    serials: draft.serials?.length ? draft.serials : undefined,
     // The server saves new and edited lines with exact maths; preview the same totals.
     exactMath: true,
   };
@@ -138,7 +143,24 @@ export function lotsWithoutBill(lots: StockLot[], bill?: Voucher): StockLot[] {
       own.reduce((n, l) => n + thousandths(baseQty(l)), thousandths(lot.qty)) /
       1000;
     const value = own.reduce((n, l) => n + (l.stockCost ?? 0), lot.value);
-    return { ...lot, qty, value, unitCost: qty ? value / qty : lot.unitCost };
+    // The bill's own units go back to their godown, with their serials (doc 37, T32/T33).
+    const godowns = lot.godowns ? { ...lot.godowns } : undefined;
+    const serials = { ...lot.serials };
+    for (const l of own) {
+      const key = godownKey(l.godownId);
+      if (godowns)
+        godowns[key] =
+          (thousandths(godowns[key] ?? 0) + thousandths(baseQty(l))) / 1000;
+      for (const s of l.serials ?? []) serials[s] = key;
+    }
+    return {
+      ...lot,
+      qty,
+      value,
+      unitCost: qty ? value / qty : lot.unitCost,
+      ...(godowns ? { godowns } : {}),
+      ...(Object.keys(serials).length ? { serials } : {}),
+    };
   });
 }
 
