@@ -106,6 +106,12 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "reports",
       },
       {
+        title: "Bulk entries",
+        note: "Import sales, receipts, payments and journals from CSV or Excel, or type many at once",
+        icon: "grid",
+        href: "/bulk",
+      },
+      {
         title: "Import records",
         note: "Masters, opening bills, balances and stock",
         icon: "upload",

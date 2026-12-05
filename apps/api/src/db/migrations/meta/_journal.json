@@ -351,6 +351,13 @@
       "when": 1796132519272,
       "tag": "0049_tds_tcs",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796455553274,
+      "tag": "0050_entry_imports_bank_statements",
+      "breakpoints": true
     }
   ]
 }

@@ -64,6 +64,7 @@ import {
 } from "@/data/queries";
 import { colors, radius, space } from "@/theme";
 import { useApprovalSave } from "@/forms/approvalSave";
+import { useLinkBankLine, type BankLinePrefill } from "./bankLine";
 
 export type MoneyKind = "receipt" | "payment";
 
@@ -122,10 +123,13 @@ export function MoneyForm({
   kind,
   initialPartyId,
   refund = false,
+  bankLine,
 }: {
   kind: MoneyKind;
   initialPartyId?: string;
   refund?: boolean;
+  /** Made from a bank statement line (doc 37, T45): filled from it, matched to it when saved. */
+  bankLine?: BankLinePrefill;
 }) {
   const text = refund ? REFUND_TEXT[kind] : TEXT[kind];
   const { role } = useData();
@@ -137,7 +141,8 @@ export function MoneyForm({
     (kind === "receipt") !== refund ? "customer" : "supplier",
   );
   const ledgers = useLedgers();
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(bankLine?.date ?? today());
+  const linkBankLine = useLinkBankLine();
   const nextNumber = useNextNumber(kind, undefined, date);
   const createReceipt = useCreateReceipt();
   const createPayment = useCreatePayment();
@@ -145,10 +150,14 @@ export function MoneyForm({
 
   // ---- Form state ---------------------------------------------------------------
   const [partyId, setPartyId] = useState<string | undefined>(initialPartyId);
-  const [amountText, setAmountText] = useState("");
-  const [mode, setMode] = useState<PaymentMode>("cash");
-  const [bankId, setBankId] = useState("");
-  const [reference, setReference] = useState("");
+  const [amountText, setAmountText] = useState(
+    bankLine ? (bankLine.amount / 100).toFixed(2) : "",
+  );
+  const [mode, setMode] = useState<PaymentMode>(bankLine ? "bank" : "cash");
+  const [bankId, setBankId] = useState(bankLine?.ledgerId ?? "");
+  const [reference, setReference] = useState(
+    bankLine ? bankLine.reference || bankLine.narration.slice(0, 60) : "",
+  );
   /** Amount typed against each bill, keyed by bill id (rupees as text). */
   const [allocated, setAllocated] = useState<Record<string, string> | null>(
     null,
@@ -304,7 +313,8 @@ export function MoneyForm({
           ? createReceipt.mutateAsync
           : createPayment.mutateAsync,
       );
-      router.replace(`/voucher/${saved.id}`);
+      if (bankLine) await linkBankLine(bankLine, saved.id);
+      else router.replace(`/voucher/${saved.id}`);
     } catch (e) {
       showError("Couldn't save", e);
     }
