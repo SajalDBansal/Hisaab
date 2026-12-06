@@ -20,3 +20,4 @@ export * from "./recurring";
 export * from "./catalog";
 export * from "./entryImports";
 export * from "./bankStatements";
+export * from "./payroll";

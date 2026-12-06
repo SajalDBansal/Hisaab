@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import type { Books } from "../accounting/generalLedger";
 import type { Salesperson } from "../catalog";
+import type { PayrollRun } from "../accounting/payroll";
 
 export const REPORT_IDS = [
   "trial-balance",
@@ -73,6 +74,9 @@ export const REPORT_IDS = [
   // TDS receivable and TCS payable (doc 37, T28)
   "tds-receivable",
   "tcs-payable",
+  // Payroll (doc 37, T48)
+  "payroll-register",
+  "salary-payable",
 ] as const;
 
 export type ReportId = (typeof REPORT_IDS)[number];
@@ -341,7 +345,18 @@ export const REPORTS: Record<ReportId, ReportDefinition> = {
     category: "Tax",
     parties: true,
   },
+  "payroll-register": { title: "Payroll register", category: "Payroll" },
+  "salary-payable": {
+    title: "Salary payable and paid",
+    category: "Payroll",
+  },
 };
+
+/** Payroll reports (doc 37, T48): only for roles with the accounts right. */
+export const PAYROLL_REPORTS: ReportId[] = [
+  "payroll-register",
+  "salary-payable",
+];
 
 /** Reports built on stock cost: refused for roles that may not see costs. */
 export const COST_REPORTS: ReportId[] = [
@@ -408,6 +423,8 @@ export type ReportBooks = Books & {
   auditOrigin?: boolean;
   /** False for roles that may not see purchase costs: value columns are left out. */
   costs?: boolean;
+  /** Payroll runs (doc 37, T48); loaded only for roles with the accounts right. */
+  payrollRuns?: PayrollRun[];
 };
 
 export const ENTRY_LABELS: Record<VoucherType, string> = {

@@ -53,6 +53,7 @@ const first: TableName[] = [
   "salespersons",
   "priceLists",
   "godowns",
+  "employees",
   "parties",
   "items",
   "units",
@@ -103,6 +104,7 @@ const last: TableName[] = [
   "associateEvents",
   "recurringSchedules",
   "pendingEntries",
+  "payrollRuns",
   "bookControlEvents",
   "bookControls",
 ];

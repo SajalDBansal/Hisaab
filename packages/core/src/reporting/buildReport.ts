@@ -29,6 +29,7 @@ import { expiringItemsSection, stockLevelsSection } from "./stockLevels";
 import { refundsSection } from "./refunds";
 import { cashFlowSections } from "./cashFlow";
 import { tcsPayableSection, tdsReceivableSection } from "./taxDeductions";
+import { payrollRegisterSection, salaryPayableSection } from "./payroll";
 import {
   batchStockSection,
   groupStockSection,
@@ -52,6 +53,7 @@ import {
   type ReportSection,
   PARENT_GROUP_REPORTS,
   COST_REPORTS,
+  PAYROLL_REPORTS,
 } from "./types";
 
 /** Reports that take a yearly interest rate. */
@@ -77,6 +79,10 @@ function validateRequest(books: ReportBooks, request: ReportRequest) {
   if (books.costs === false && COST_REPORTS.includes(request.report))
     throw new ReportInputError(
       "This report shows stock at cost, which your role can't see.",
+    );
+  if (PAYROLL_REPORTS.includes(request.report) && !books.payrollRuns)
+    throw new ReportInputError(
+      "Salaries are shown only to roles with the journals and final accounts right.",
     );
   if (request.interestRate !== undefined) {
     if (!RATE_REPORTS.includes(request.report))
@@ -222,6 +228,10 @@ function buildSections(
       return [tdsReceivableSection(books, request)];
     case "tcs-payable":
       return [tcsPayableSection(books, request)];
+    case "payroll-register":
+      return [payrollRegisterSection(books, request)];
+    case "salary-payable":
+      return [salaryPayableSection(books, request)];
   }
 }
 

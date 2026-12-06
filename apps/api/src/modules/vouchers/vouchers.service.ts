@@ -104,6 +104,7 @@ import {
   syncAssociateVouchers,
 } from "../associates/associates.hooks";
 import { assertAssociateJournalEditable } from "../associates/associates.journals";
+import { assertPayrollJournalEditable } from "../payroll/payroll.repo";
 import {
   assertOrderChangeAllowed,
   afterOrderVoucherChange,
@@ -701,6 +702,7 @@ export const vouchersService = {
         const v = existing(snap, ctx, id, version);
         await assertOrderChangeAllowed(tx, ctx.firmId, id, "cancel");
         await assertAssociateJournalEditable(tx, ctx.firmId, id);
+        await assertPayrollJournalEditable(tx, ctx.firmId, id);
         const blocked = cancelBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_CANCEL", blocked, 409);
         return core(() =>
@@ -722,8 +724,9 @@ export const vouchersService = {
       db,
       ctx,
       { vouchers: [id] },
-      (snap) => {
+      async (snap, tx) => {
         const v = existing(snap, ctx, id, version);
+        await assertPayrollJournalEditable(tx, ctx.firmId, id);
         const blocked = restoreBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_RESTORE", blocked, 409);
         return core(() => restoreVoucher(snap.books, id));

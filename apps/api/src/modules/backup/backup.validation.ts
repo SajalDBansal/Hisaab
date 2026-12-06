@@ -339,6 +339,26 @@ export function validateExportLinks(payload: FirmExportPayload) {
     godown(transfer.toGodownId);
     for (const line of transfer.lines) reference(line.itemId, items);
   }
+  // Payroll (doc 37, T48): runs point at employees, their journals, cash/bank and accounts.
+  const employees = ids(data.employees ?? []);
+  const payrollAccount = (key?: string) => {
+    if (key?.startsWith("account:"))
+      reference(key.slice(8), ids(data.accounts));
+  };
+  for (const employee of data.employees ?? [])
+    for (const d of employee.deductions) payrollAccount(d.account);
+  for (const run of data.payrollRuns ?? []) {
+    reference(run.journalId, ids(data.vouchers));
+    for (const line of run.lines) {
+      reference(line.employeeId, employees);
+      for (const d of line.deductions) payrollAccount(d.account);
+    }
+    for (const payment of run.payments) {
+      reference(payment.journalId, ids(data.vouchers));
+      reference(payment.ledgerId, ids(data.ledgers));
+      for (const l of payment.lines) reference(l.employeeId, employees);
+    }
+  }
   for (const party of data.parties)
     reference(party.priceListId ?? null, priceLists);
   for (const item of data.items) reference(item.parentId ?? null, items);

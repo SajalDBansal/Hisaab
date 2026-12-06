@@ -194,6 +194,25 @@ export function remapBooks(source: FirmExportData, name: string) {
     for (const rate of row.rates) rate.itemId = ids.id(rate.itemId);
   for (const row of data.parties)
     if (row.priceListId) row.priceListId = ids.id(row.priceListId);
+  // Payroll (doc 37, T48): employees, journals, cash/bank and deduction accounts.
+  const payrollAccount = (d: { account?: string }) => {
+    if (d.account) d.account = ids.account(d.account);
+  };
+  for (const row of data.employees ?? [])
+    row.deductions.forEach(payrollAccount);
+  for (const row of data.payrollRuns ?? []) {
+    row.journalId = ids.optional(row.journalId);
+    for (const line of row.lines) {
+      line.employeeId = ids.id(line.employeeId);
+      line.deductions.forEach(payrollAccount);
+    }
+    for (const payment of row.payments) {
+      payment.id = uuidv7();
+      payment.journalId = ids.id(payment.journalId);
+      payment.ledgerId = ids.id(payment.ledgerId);
+      for (const l of payment.lines) l.employeeId = ids.id(l.employeeId);
+    }
+  }
   // Variants (doc 37, T35): parents are inserted before their variants.
   for (const row of data.items)
     if (row.parentId) row.parentId = ids.id(row.parentId);

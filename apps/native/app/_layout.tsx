@@ -60,6 +60,11 @@ const CREATE_SCREENS: [string, Permission[] | null][] = [
 /** List screens whose rows only some roles may read. */
 const READ_SCREENS: [string, Permission[]][] = [
   ["purchases", ["purchase", "reports"]],
+  // Payroll (doc 37, T48): salaries only for the accounts right.
+  ["payroll/index", ["accounts"]],
+  ["payroll/employee", ["accounts"]],
+  ["payroll/run", ["accounts"]],
+  ["payroll/payslip", ["accounts"]],
 ];
 
 export default function RootLayout() {

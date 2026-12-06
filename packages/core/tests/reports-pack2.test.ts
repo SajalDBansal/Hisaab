@@ -248,7 +248,7 @@ describe("cash flow statement (T52)", () => {
 
 describe("reports pack 2 (T50)", () => {
   test("every report builds", () => {
-    const db = trade();
+    const db = { ...trade(), payrollRuns: [] };
     for (const report of REPORT_IDS) buildReport(db, request(report));
   });
 

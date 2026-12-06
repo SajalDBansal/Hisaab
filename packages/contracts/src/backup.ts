@@ -37,6 +37,7 @@ import { TaxSection as TaxSectionSchema } from "./settings";
 import { InventoryAdjustment, StockTransfer } from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
+import { DeductionHead, PayHead, PayrollLine, PayrollPayment } from "./payroll";
 import {
   CustomFieldDefinition,
   CustomFieldEntity,
@@ -223,6 +224,41 @@ export const BackupRows = {
     godownLevels: z.record(Text, Quantity).nullable().optional(),
     // Serial numbers (doc 37, T33); older files have none.
     trackSerials: z.boolean().default(false),
+  }),
+  // Payroll (doc 37, T48): employees and monthly runs.
+  employees: z.strictObject({
+    ...row,
+    ...stamps,
+    name: Text,
+    code: Text.nullable(),
+    designation: Text.nullable(),
+    phone: Text.nullable(),
+    pan: Text.nullable(),
+    joiningDate: IsoDate,
+    leavingDate: IsoDate.nullable(),
+    bankName: Text.nullable(),
+    bankAccount: Text.nullable(),
+    ifsc: Text.nullable(),
+    active: z.boolean(),
+    earnings: z.array(PayHead),
+    deductions: z.array(DeductionHead),
+  }),
+  payrollRuns: z.strictObject({
+    ...row,
+    ...stamps,
+    month: Text,
+    date: IsoDate,
+    status: z.enum(["draft", "posted", "cancelled"]),
+    note: Text.nullable(),
+    lines: z.array(PayrollLine),
+    payments: z.array(PayrollPayment),
+    gross: Paise,
+    deductions: Paise,
+    net: Paise,
+    journalId: Id.nullable(),
+    cancelReason: Text.nullable(),
+    postedAt: IsoDateTime.nullable(),
+    cancelledAt: IsoDateTime.nullable(),
   }),
   // Godowns (doc 37, T32); the main godown is built in and never stored.
   godowns: z.strictObject({
@@ -668,6 +704,9 @@ export const FirmExportData = z.strictObject({
   priceLists: rows(BackupRows.priceLists).optional(),
   // Optional: version 5 files made before godowns have none (doc 37, T32).
   godowns: rows(BackupRows.godowns).optional(),
+  // Optional: version 5 files made before payroll have none (doc 37, T48).
+  employees: rows(BackupRows.employees).optional(),
+  payrollRuns: rows(BackupRows.payrollRuns).optional(),
 });
 export type FirmExportData = z.infer<typeof FirmExportData>;
 
