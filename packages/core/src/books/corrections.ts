@@ -25,6 +25,7 @@ import {
 } from "../accounting/stockLots";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { checkLineGodowns, godownsOn } from "../accounting/godowns";
+import { PAYROLL_JOURNAL, payrollJournalOwner } from "../accounting/payroll";
 import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { mixesNonGst, NON_GST_MIX_MESSAGE } from "../accounting/taxType";
 import {
@@ -123,6 +124,15 @@ function inventoryHistoryBlocker(db: Db, v: Voucher): string | null {
 }
 
 export function cancelBlocker(db: Db, v: Voucher): string | null {
+  // Payroll (doc 37, T48): its journals are cancelled from the run.
+  if (
+    db.payrollRuns?.some(
+      (r) =>
+        (r.status === "posted" && r.journalId === v.id) ||
+        r.payments.some((p) => p.status === "posted" && p.journalId === v.id),
+    )
+  )
+    return PAYROLL_JOURNAL;
   if (v.settlementLocked)
     return "Use a settlement correction or reversal to retain the allocation history.";
   if (v.inventoryAdjustment)
@@ -205,6 +215,8 @@ export function cancelVoucher(
 export function restoreBlocker(db: Db, v: Voucher): string | null {
   if (v.status !== "cancelled")
     return "Only cancelled entries can be restored.";
+  if (payrollJournalOwner(db.payrollRuns, v.id))
+    return "Salary entries come back by posting the payroll run again.";
   if (v.inventoryAdjustment || v.settlementLocked)
     return "This entry is restored through its own correction screen.";
   const restored: Voucher = { ...v, status: "posted" };

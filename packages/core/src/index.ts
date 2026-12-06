@@ -158,3 +158,6 @@ export * from "./dashboardLayout";
 export * from "./features";
 export * from "./accounting/godowns";
 export * from "./accounting/serials";
+export * from "./accounting/payroll";
+export * from "./print/payslip";
+export { payrollService } from "./services/payrollService";

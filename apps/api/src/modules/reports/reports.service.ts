@@ -1,4 +1,6 @@
 import {
+  can,
+  PAYROLL_REPORTS,
   canSeeCosts,
   computeDashboard,
   buildReport,
@@ -24,6 +26,7 @@ import {
 import type { Db } from "@repo/backend/db/client";
 import { loadReportSnapshot } from "@repo/backend/modules/reports/books";
 import { AppError } from "@repo/backend/lib/app-error";
+import { loadPayrollRuns } from "../payroll/payroll.repo";
 
 const books = async (db: Db, firmId: string, tax: TaxScope = "all") =>
   scopeBooks(
@@ -48,6 +51,11 @@ export const reportsService = {
     const auditOrigin = roleFlag(role, "viewAudit");
     // Stock values only for roles that may see costs (doc 37, T50).
     const costs = canSeeCosts(role);
+    // Salaries only for the accounts right (doc 37, T48).
+    const payrollRuns =
+      PAYROLL_REPORTS.includes(request.report) && can(role, "accounts")
+        ? await loadPayrollRuns(db, firmId)
+        : undefined;
     try {
       return buildReport(
         audit
@@ -61,7 +69,7 @@ export const reportsService = {
                   : { ...e, ipAddress: undefined, device: undefined },
               ),
             }
-          : { ...b, costs },
+          : { ...b, costs, payrollRuns },
         request,
       );
     } catch (error) {
