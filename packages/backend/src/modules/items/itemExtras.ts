@@ -10,6 +10,7 @@ type ExtrasRow = {
   maxStock: number | null;
   godownLevels?: Record<string, number> | null;
   trackSerials?: boolean;
+  barcode?: string | null;
 };
 
 /**
@@ -29,8 +30,10 @@ export const itemExtras = (
   | "variantValues"
   | "godownLevels"
   | "trackSerials"
+  | "barcode"
 > => ({
   ...(row.trackSerials ? { trackSerials: true } : {}),
+  ...(row.barcode ? { barcode: row.barcode } : {}),
   ...(row.variantAttributes?.length
     ? { variantAttributes: row.variantAttributes }
     : {}),
@@ -57,8 +60,10 @@ export const itemExtraColumns = (
     | "maxStock"
     | "godownLevels"
     | "trackSerials"
+    | "barcode"
   >,
 ) => ({
+  barcode: i.barcode || null,
   trackSerials: (i.trackSerials && i.kind !== "service") ?? false,
   kind: i.kind ?? "goods",
   notForSale: i.notForSale ?? false,

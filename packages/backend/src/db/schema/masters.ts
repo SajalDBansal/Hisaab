@@ -139,9 +139,14 @@ export const items = pgTable(
     godownLevels: jsonb("godown_levels").$type<Record<string, number>>(),
     // Each unit has a serial / IMEI number (doc 37, T33).
     trackSerials: boolean("track_serials").notNull().default(false),
+    // Barcode printed on labels and scanned on bills (doc 37, T34).
+    barcode: text("barcode"),
     ...stamps,
   },
   (t) => [
+    uniqueIndex("items_firm_barcode_idx")
+      .on(t.firmId, t.barcode)
+      .where(sql`${t.barcode} is not null and ${t.deletedAt} is null`),
     uniqueIndex("items_firm_name_idx")
       .on(t.firmId, sql`lower(${t.name})`)
       .where(sql`${t.deletedAt} is null`),

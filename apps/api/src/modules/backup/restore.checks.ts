@@ -1084,6 +1084,7 @@ function restoreItem(item: FirmExportData["items"][number]): Item {
     ...itemExtras(item),
     maxStock: item.maxStock ?? undefined,
     godownLevels: item.godownLevels ?? undefined,
+    barcode: item.barcode ?? undefined,
   };
 }
 

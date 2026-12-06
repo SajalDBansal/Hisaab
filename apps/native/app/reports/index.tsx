@@ -122,6 +122,12 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
         icon: "truck",
         href: "/inventory/job-work",
       },
+      {
+        title: "Barcode labels",
+        note: "Print item barcodes on A4 label sheets",
+        icon: "printer",
+        href: "/inventory/labels",
+      },
     ],
   },
   {
@@ -161,6 +167,7 @@ export default function ReportsScreen() {
   const godowns = useFeature("godowns");
   const manufacturing = useFeature("manufacturing");
   const jobWork = useFeature("jobWork");
+  const barcodes = useFeature("barcodes");
   const serials = useFeature("serials");
   return (
     <Screen
@@ -194,6 +201,7 @@ export default function ReportsScreen() {
               (r) => r.href !== "/inventory/manufacturing" || manufacturing,
             )
             .filter((r) => r.href !== "/inventory/job-work" || jobWork)
+            .filter((r) => r.href !== "/inventory/labels" || barcodes)
             .map((r, i, list) =>
               r.href === "cash-book" ? (
                 <CashBookLink key={r.title} last={i === list.length - 1} />

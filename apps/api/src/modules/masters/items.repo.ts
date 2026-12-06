@@ -47,6 +47,7 @@ export const itemsRepo = {
             ? or(
                 sql`lower(${items.name}) like lower(${`%${search}%`})`,
                 sql`${items.code} ilike ${`%${search}%`}`,
+                eq(items.barcode, search),
               )
             : undefined,
           f.lowStock ? sql`${stock} < ${items.reorderLevel}` : undefined,
@@ -69,7 +70,7 @@ export const itemsRepo = {
   async clashes(
     db: ItemDb,
     firmId: string,
-    i: { name: string; code: string },
+    i: { name: string; code: string; barcode?: string },
     exceptId?: string,
   ) {
     return db
@@ -82,6 +83,7 @@ export const itemsRepo = {
           or(
             sql`lower(${items.name}) = lower(${i.name})`,
             i.code ? sql`lower(${items.code}) = lower(${i.code})` : undefined,
+            i.barcode ? eq(items.barcode, i.barcode) : undefined,
           ),
         ),
       );

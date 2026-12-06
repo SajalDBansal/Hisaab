@@ -229,6 +229,8 @@ export const BackupRows = {
     godownLevels: z.record(Text, Quantity).nullable().optional(),
     // Serial numbers (doc 37, T33); older files have none.
     trackSerials: z.boolean().default(false),
+    // Barcode (doc 37, T34); older version 5 files have none.
+    barcode: Text.nullable().optional(),
   }),
   // Godowns (doc 37, T32); the main godown is built in and never stored.
   godowns: z.strictObject({

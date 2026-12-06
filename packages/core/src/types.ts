@@ -288,6 +288,8 @@ export interface Item {
   godownLevels?: Record<string, number>;
   /** Each unit has a serial / IMEI number (doc 37, T33), while the serials module is on. */
   trackSerials?: boolean;
+  /** Barcode printed on labels and scanned on bills (doc 37, T34); unique per firm. */
+  barcode?: string;
 }
 
 /** A place stock is kept (doc 37, T32). The main godown is built in and not stored. */

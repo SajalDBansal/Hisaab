@@ -166,3 +166,4 @@ export * from "./accounting/godowns";
 export * from "./accounting/serials";
 export * from "./accounting/manufacturing";
 export * from "./accounting/jobWork";
+export * from "./print/barcode";

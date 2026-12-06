@@ -107,6 +107,7 @@ import {
   useTaxSections,
 } from "@/data/queries";
 import { TcsFields } from "./TcsFields";
+import { ScanButton } from "@/components/ScanButton";
 import { useDebounced } from "@/data/useDebounced";
 import { useOfflineBooks } from "@/data/useOfflineBooks";
 import { takePicked } from "@/data/picked";
@@ -394,6 +395,8 @@ export function InvoiceForm({
   const godownsOn = useFeature("godowns");
   // Serial numbers (doc 37, T33): tracked goods list or pick one per unit.
   const serialsOn = useFeature("serials");
+  // Scan items in with the camera (doc 37, T34).
+  const barcodesOn = useFeature("barcodes");
   const [godownId, setGodownId] = useState<string | undefined>(
     prefill?.lines?.find((l) => l.godownId)?.godownId,
   );
@@ -1420,12 +1423,31 @@ export function InvoiceForm({
         {mixed ? (
           <Notice text="GST and non-GST stock: two separately numbered bills." />
         ) : null}
-        <Button
-          label="Add item"
-          icon="plus"
-          onPress={() => setPicker("item")}
-          style={{ borderStyle: "dashed", borderColor: colors.mute }}
-        />
+        <View
+          style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}
+        >
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Add item"
+              icon="plus"
+              onPress={() => setPicker("item")}
+              style={{ borderStyle: "dashed", borderColor: colors.mute }}
+            />
+          </View>
+          {barcodesOn ? (
+            <ScanButton
+              onScan={(code) => {
+                const hit = (items.data ?? []).find(
+                  (r) =>
+                    r.item.barcode === code.trim() ||
+                    r.item.code === code.trim().toUpperCase(),
+                );
+                if (hit) addItem(hit.item);
+                else showError("No item has this barcode", code);
+              }}
+            />
+          ) : null}
+        </View>
       </View>
 
       {/* Charges and totals */}
@@ -1752,6 +1774,8 @@ export function InvoiceForm({
                   : ` · ${taxTypeLabel(itemTaxType(r.item))}`
             }`,
             right: <Money value={r.item[text.priceKey]} variant="small" />,
+            // Typing or scanning a barcode finds the item (doc 37, T34).
+            keywords: r.item.barcode,
           }))}
       />
       <PickerSheet
