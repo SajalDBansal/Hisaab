@@ -12,6 +12,7 @@ import {
 } from "@repo/core";
 import {
   AmountField,
+  Button,
   Card,
   Chip,
   ChipRow,
@@ -114,6 +115,13 @@ function Reconcile({
           }))}
         />
       ) : null}
+      {/* Doc 37, T45: match a downloaded statement line by line instead. */}
+      <Button
+        label="Upload bank statement (CSV or Excel)"
+        icon="upload"
+        size="sm"
+        onPress={() => router.push(`/bank-statements?ledger=${ledgerId}`)}
+      />
 
       <QueryView query={rec}>
         {(r) => {

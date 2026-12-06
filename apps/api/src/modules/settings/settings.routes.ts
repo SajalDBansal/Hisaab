@@ -5,11 +5,16 @@ import {
   InvoiceSettingsUpdate,
   InvoiceSettingsView,
   SalesControls,
+  FirmFeaturesUpdate,
+  FirmFeaturesView,
   SalesControlsView,
   TeamView,
   Role,
+  TaxSectionsUpdate,
+  TaxSectionsView,
 } from "@repo/contracts";
-import { can, updateInvoiceSettings } from "@repo/core";
+import { can, taxSectionsProblem, updateInvoiceSettings } from "@repo/core";
+import { loadTaxSections } from "@repo/backend/modules/features/taxSections.repo";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -17,6 +22,9 @@ import { schema, type Db } from "@repo/backend/db/client";
 import { AppError } from "@repo/backend/lib/app-error";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
 import { loadBranding } from "@repo/backend/modules/branding/branding.repo";
+import { loadFirmFeatures } from "@repo/backend/modules/features/features.repo";
+import { loadGodowns } from "@repo/backend/modules/godowns/godowns.repo";
+import { featureSwitchOffBlocker } from "@repo/core";
 import { loadSalesControls } from "@repo/backend/modules/salesControls/salesControls.repo";
 import { withFirmWrite } from "@repo/backend/lib/firm-write";
 import { expectedVersion } from "@repo/backend/modules/masters/shared";
@@ -76,6 +84,112 @@ export async function settingsRoutes(
       schema: { response: { 200: SalesControlsView } },
     },
     async (req) => loadSalesControls(db, req.firm.id),
+  );
+
+  // TDS and TCS sections (doc 37, T29): every member reads them (entry screens
+  // offer them); the settings right changes the list.
+  typed.get(
+    "/settings/tax-sections",
+    {
+      preHandler: app.inFirm(),
+      schema: { response: { 200: TaxSectionsView } },
+    },
+    async (req) => loadTaxSections(db, req.firm.id),
+  );
+
+  typed.put(
+    "/settings/tax-sections",
+    {
+      preHandler: app.inFirm("settings"),
+      schema: { body: TaxSectionsUpdate, response: { 200: TaxSectionsView } },
+    },
+    async (req) => {
+      const version = expectedVersion(req.headers["if-match"]);
+      const problem = taxSectionsProblem(req.body.sections);
+      if (problem) throw new AppError("INVALID_TAX_SECTIONS", problem, 422);
+      return withFirmWrite(db, req.firm.id, async (tx) => {
+        const current = await loadTaxSections(tx, req.firm.id);
+        if (current.version !== version)
+          throw new AppError(
+            "EDITED_ELSEWHERE",
+            "Someone changed the tax sections. Reload and try again.",
+            409,
+          );
+        const sections = req.body.sections;
+        await tx
+          .insert(schema.firmTaxSections)
+          .values({ firmId: req.firm.id, sections })
+          .onConflictDoUpdate({
+            target: schema.firmTaxSections.firmId,
+            set: {
+              sections,
+              version: sql`${schema.firmTaxSections.version} + 1`,
+              updatedAt: new Date(),
+            },
+          });
+        return loadTaxSections(tx, req.firm.id);
+      });
+    },
+  );
+
+  // Optional modules (doc 37, Phase 3): every member reads them (screens depend
+  // on them); the owner and roles with the settings right change them.
+  typed.get(
+    "/settings/features",
+    {
+      preHandler: app.inFirm(),
+      schema: { response: { 200: FirmFeaturesView } },
+    },
+    async (req) => loadFirmFeatures(db, req.firm.id),
+  );
+
+  typed.put(
+    "/settings/features",
+    {
+      preHandler: app.inFirm("settings"),
+      schema: { body: FirmFeaturesUpdate, response: { 200: FirmFeaturesView } },
+    },
+    async (req) => {
+      const version = expectedVersion(req.headers["if-match"]);
+      return withFirmWrite(db, req.firm.id, async (tx) => {
+        const current = await loadFirmFeatures(tx, req.firm.id);
+        if (current.version !== version)
+          throw new AppError(
+            "EDITED_ELSEWHERE",
+            "Someone changed the features. Reload and try again.",
+            409,
+          );
+        const features = { ...current.features, ...req.body };
+        // Godowns can't go off while stock sits outside the main godown (doc 37, T32).
+        // Serials can't go off while items track them (doc 37, T33).
+        if (
+          (current.features.godowns && features.godowns === false) ||
+          (current.features.serials && features.serials === false) ||
+          // Job work can't go off while stock is with a job worker (doc 37, T41).
+          (current.features.jobWork && features.jobWork === false)
+        ) {
+          const books = await loadReportBooks(tx, req.firm.id);
+          const blocked = featureSwitchOffBlocker(
+            { ...books, godowns: await loadGodowns(tx, req.firm.id) },
+            current.features,
+            features,
+          );
+          if (blocked) throw new AppError("FEATURE_IN_USE", blocked, 409);
+        }
+        await tx
+          .insert(schema.firmFeatures)
+          .values({ firmId: req.firm.id, features })
+          .onConflictDoUpdate({
+            target: schema.firmFeatures.firmId,
+            set: {
+              features,
+              version: sql`${schema.firmFeatures.version} + 1`,
+              updatedAt: new Date(),
+            },
+          });
+        return loadFirmFeatures(tx, req.firm.id);
+      });
+    },
   );
 
   typed.put(

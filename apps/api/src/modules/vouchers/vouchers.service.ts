@@ -59,6 +59,7 @@ import {
   type Voucher as CoreVoucher,
   type VoucherType,
 } from "@repo/core";
+import { checkSaleTcs } from "@repo/backend/modules/features/taxSections.repo";
 import type {
   CancelledEntry,
   InvoiceRow,
@@ -103,6 +104,7 @@ import {
   syncAssociateVouchers,
 } from "../associates/associates.hooks";
 import { assertAssociateJournalEditable } from "../associates/associates.journals";
+import { assertPayrollJournalEditable } from "../payroll/payroll.repo";
 import {
   assertOrderChangeAllowed,
   afterOrderVoucherChange,
@@ -170,6 +172,9 @@ function core<T>(work: () => T, code = "INVALID_VOUCHER", status = 400): T {
   try {
     return work();
   } catch (err) {
+    // A switched-off module (doc 37, Phase 3), e.g. a godown on a bill.
+    if (err instanceof Error && err.name === "FeatureOffError")
+      throw new AppError("FEATURE_OFF", err.message, 409);
     if (err instanceof Error && !(err instanceof AppError))
       throw new AppError(code, err.message, status);
     throw err;
@@ -480,6 +485,7 @@ export const vouchersService = {
           input,
           input.date,
         );
+        snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
         const created = core(() => createSales(snap.books, input));
         for (const voucher of created) Object.assign(voucher, associates);
         return created;
@@ -661,6 +667,8 @@ export const vouchersService = {
         checkItems(snap, input.lines);
         const blocked = editBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_EDIT", blocked, 409);
+        // TCS (doc 37, T28): module on and an active section.
+        snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
         const associates = await prepareInvoiceAssociates(
           tx,
           ctx,
@@ -694,6 +702,7 @@ export const vouchersService = {
         const v = existing(snap, ctx, id, version);
         await assertOrderChangeAllowed(tx, ctx.firmId, id, "cancel");
         await assertAssociateJournalEditable(tx, ctx.firmId, id);
+        await assertPayrollJournalEditable(tx, ctx.firmId, id);
         const blocked = cancelBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_CANCEL", blocked, 409);
         return core(() =>
@@ -715,8 +724,9 @@ export const vouchersService = {
       db,
       ctx,
       { vouchers: [id] },
-      (snap) => {
+      async (snap, tx) => {
         const v = existing(snap, ctx, id, version);
+        await assertPayrollJournalEditable(tx, ctx.firmId, id);
         const blocked = restoreBlocker(snap.books, v);
         if (blocked) throw new AppError("CANNOT_RESTORE", blocked, 409);
         return core(() => restoreVoucher(snap.books, id));
@@ -1068,6 +1078,7 @@ async function invoice(
       findParty(snap, input.partyId, type === "sale" ? "customer" : "supplier");
       checkItems(snap, input.lines);
       if (input.paidNow) checkLedger(snap, input.paidNow.ledgerId, "paidNow");
+      snap.books.firmFeatures = await checkSaleTcs(tx, ctx.firmId, input.tcs);
       const associates =
         type === "sale"
           ? await prepareInvoiceAssociates(tx, ctx, input, input.date)

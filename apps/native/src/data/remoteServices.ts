@@ -21,9 +21,18 @@ import { associateServices } from "./associateServices";
 import { settlementServices } from "./settlementServices";
 import { orderFulfillmentServices } from "./orderFulfillmentServices";
 import { importServices } from "./importServices";
+import { entryImportServices } from "./entryImportServices";
+import { bankStatementServices } from "./bankStatementServices";
 import { cashForecastService } from "./cashForecastService";
 import { recurringServices } from "./recurringServices";
 import { catalogServices } from "./catalogServices";
+import {
+  godownServices,
+  jobWorkServices,
+  manufacturingServices,
+  serialServices,
+} from "./godownServices";
+import { payrollServices } from "./payrollServices";
 
 /** Real mode has no fallback to demo books, even for screens not connected yet. */
 export function remoteServices(
@@ -41,7 +50,14 @@ export function remoteServices(
     importService: importServices(client),
     cashForecastService: cashForecastService(client),
     recurringService: recurringServices(client),
+    entryImportService: entryImportServices(client),
+    bankStatementService: bankStatementServices(client),
     catalogService: catalogServices(client),
+    godownService: godownServices(client),
+    serialService: serialServices(client),
+    payrollService: payrollServices(client),
+    manufacturingService: manufacturingServices(client),
+    jobWorkService: jobWorkServices(client),
     ...masterServices(client),
     ...readServices(client),
     voucherService: voucherServices(client),

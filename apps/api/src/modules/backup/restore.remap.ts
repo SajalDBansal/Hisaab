@@ -89,6 +89,13 @@ export function restoreIds(data: FirmExportData) {
       );
       lotItems.set(old, line.itemId);
     }
+  // Production lots (doc 37, T40) are named after their voucher.
+  for (const voucher of data.vouchers)
+    if (voucher.production) {
+      const old = `production:${voucher.id}`;
+      lots.set(old, `production:${id(voucher.id)}`);
+      lotItems.set(old, voucher.production.itemId);
+    }
   function lot(value: string, itemId: string): string;
   function lot(value: string | null, itemId: string): string | null;
   function lot(value: string | null, itemId: string) {
@@ -192,8 +199,32 @@ export function remapBooks(source: FirmExportData, name: string) {
   // Price lists (doc 37, T36): item rates and the parties' lists.
   for (const row of data.priceLists ?? [])
     for (const rate of row.rates) rate.itemId = ids.id(rate.itemId);
+  // Bills of materials (doc 37, T40).
+  for (const row of data.boms ?? []) {
+    row.itemId = ids.id(row.itemId);
+    for (const part of row.components) part.itemId = ids.id(part.itemId);
+  }
   for (const row of data.parties)
     if (row.priceListId) row.priceListId = ids.id(row.priceListId);
+  // Payroll (doc 37, T48): employees, journals, cash/bank and deduction accounts.
+  const payrollAccount = (d: { account?: string }) => {
+    if (d.account) d.account = ids.account(d.account);
+  };
+  for (const row of data.employees ?? [])
+    row.deductions.forEach(payrollAccount);
+  for (const row of data.payrollRuns ?? []) {
+    row.journalId = ids.optional(row.journalId);
+    for (const line of row.lines) {
+      line.employeeId = ids.id(line.employeeId);
+      line.deductions.forEach(payrollAccount);
+    }
+    for (const payment of row.payments) {
+      payment.id = uuidv7();
+      payment.journalId = ids.id(payment.journalId);
+      payment.ledgerId = ids.id(payment.ledgerId);
+      for (const l of payment.lines) l.employeeId = ids.id(l.employeeId);
+    }
+  }
   // Variants (doc 37, T35): parents are inserted before their variants.
   for (const row of data.items)
     if (row.parentId) row.parentId = ids.id(row.parentId);
@@ -232,7 +263,17 @@ export function remapBooks(source: FirmExportData, name: string) {
   for (const row of data.voucherLines) {
     row.stockLotId = ids.lot(row.stockLotId, row.itemId);
     row.itemId = ids.id(row.itemId);
+    if (row.godownId) row.godownId = ids.id(row.godownId);
   }
+  // Per-godown minimums (doc 37, T32) are keyed by godown id ("main" stays).
+  for (const row of data.items)
+    if (row.godownLevels)
+      row.godownLevels = Object.fromEntries(
+        Object.entries(row.godownLevels).map(([key, qty]) => [
+          key === "main" ? key : ids.id(key),
+          qty,
+        ]),
+      );
   for (const row of data.stockMovements) row.itemId = ids.id(row.itemId);
   for (const row of [...data.journalLines, ...data.postings])
     row.account = ids.account(row.account);

@@ -7,6 +7,10 @@ import {
   isOrderType,
   bookScopeOf,
   stockLots,
+  serialIssues,
+  stockJournalItems,
+  godownKey,
+  lotQtyIn,
   stockMovements,
   tracksStock,
   today,
@@ -194,6 +198,13 @@ export function restoreVouchers(data: FirmExportData): CoreVoucher[] {
             amount: row.tdsAmount,
           }
         : undefined,
+      tcs: row.tcsSection
+        ? {
+            section: row.tcsSection,
+            rate: row.tcsRate ?? 0,
+            amount: row.tcsAmount ?? 0,
+          }
+        : undefined,
     });
     return parsed.success
       ? {
@@ -353,8 +364,16 @@ function checkPostings(data: FirmExportData, vouchers: CoreVoucher[]) {
         voucher.inventoryAdjustment.value === 0 &&
         voucher.amount === 0 &&
         lines.length === 0;
+      // Stock transfers between godowns (doc 37, T32) post nothing.
+      const transferOnly =
+        !!(voucher.stockTransfer || voucher.production || voucher.jobWork) &&
+        !voucher.inventoryAdjustment &&
+        !voucher.lines?.length &&
+        voucher.amount === 0 &&
+        lines.length === 0;
       if (
         !quantityOnly &&
+        !transferOnly &&
         (lines.length < 2 || dr <= 0 || dr !== cr || voucher.amount !== dr)
       )
         unsupported("A journal has invalid lines or totals.");
@@ -1064,6 +1083,8 @@ function restoreItem(item: FirmExportData["items"][number]): Item {
     variantValues: undefined,
     ...itemExtras(item),
     maxStock: item.maxStock ?? undefined,
+    godownLevels: item.godownLevels ?? undefined,
+    barcode: item.barcode ?? undefined,
   };
 }
 
@@ -1085,6 +1106,7 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
     ledgers: data.ledgers.map((row) => ({
       ...row,
       openingGstBalance: row.openingGstBalance ?? undefined,
+      chequeLayout: row.chequeLayout ?? undefined,
     })),
   };
   for (const item of data.items)
@@ -1154,16 +1176,22 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
           return unsupported(
             "Only a reversal can reference another adjustment.",
           );
+        // Counts and damage are of one godown's stock (doc 37, T32).
+        const held =
+          movement.kind === "landed-cost"
+            ? lot.qty
+            : lotQtyIn(lot, godownKey(movement.godownId));
         return prepareStockAdjustment(books, {
           kind: movement.kind,
           itemId: item.id,
           lotId: lot.id,
+          godownId: movement.godownId,
           date: voucher.date,
-          expectedQty: lot.qty,
+          expectedQty: held,
           expectedValue: lot.value,
           quantity:
             movement.kind === "count"
-              ? Math.round((lot.qty + movement.quantity) * 1000) / 1000
+              ? Math.round((held + movement.quantity) * 1000) / 1000
               : -movement.quantity,
           amount: movement.value,
           offsetAccount: voucher.journalLines?.[1]?.account,
@@ -1179,6 +1207,7 @@ function checkInventory(data: FirmExportData, vouchers: CoreVoucher[]) {
         row.value + 0,
         row.reason,
         row.reversesId,
+        row.godownId,
       ];
       if (
         !isDeepStrictEqual(values(prepared.movement), values(movement)) ||
@@ -1204,9 +1233,7 @@ function checkStock(data: FirmExportData, vouchers: CoreVoucher[]) {
   for (const voucher of vouchers)
     for (const itemId of new Set([
       ...(voucher.lines?.map((line) => line.itemId) ?? []),
-      ...(voucher.inventoryAdjustment
-        ? [voucher.inventoryAdjustment.itemId]
-        : []),
+      ...stockJournalItems(voucher),
     ])) {
       const entries = byItem.get(itemId) ?? [];
       entries.push(voucher);
@@ -1232,6 +1259,9 @@ function checkStock(data: FirmExportData, vouchers: CoreVoucher[]) {
     JSON.stringify(data.stockMovements.map(key).sort())
   )
     unsupported("Stored stock movements do not match the entries.");
+  // Serial numbers (doc 37, T33): each bought once, moved only while in stock.
+  if (checked(() => serialIssues(data.items.map(restoreItem), vouchers)).length)
+    unsupported("Serial numbers do not match the stock they move.");
 }
 
 function checkLoans(data: FirmExportData, vouchers: CoreVoucher[]) {
@@ -1280,6 +1310,7 @@ function checkLoans(data: FirmExportData, vouchers: CoreVoucher[]) {
       const ledgers = data.ledgers.map((l) => ({
         ...l,
         openingGstBalance: l.openingGstBalance ?? undefined,
+        chequeLayout: l.chequeLayout ?? undefined,
       }));
       const amounts = repaymentAmounts(loan, voucher, ledgers);
       if (
@@ -1310,9 +1341,16 @@ export function checkRestoreBooks(data: FirmExportData) {
   for (const row of data.vouchers) {
     if (
       row.tdsAmount &&
-      (row.type !== "payment" || !row.tdsSection || row.tdsRate === null)
+      ((row.type !== "payment" && row.type !== "receipt") ||
+        !row.tdsSection ||
+        row.tdsRate === null)
     )
       unsupported("A tax deduction is missing its payment details.");
+    if (
+      row.tcsAmount &&
+      (row.type !== "sale" || !row.tcsSection || row.tcsRate === null)
+    )
+      unsupported("A tax collection is missing its sale details.");
   }
   for (const line of data.voucherLines) {
     ids.lot(line.stockLotId, line.itemId);

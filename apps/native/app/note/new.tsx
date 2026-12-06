@@ -28,12 +28,19 @@ import {
   Txt,
   showError,
 } from "@/components";
-import { useCreateNote, useInvoices, useReturnable } from "@/data/queries";
+import {
+  useCreateNote,
+  useFeature,
+  useInvoices,
+  useReturnable,
+} from "@/data/queries";
 import { quantityInput } from "@/data/quantityInput";
 import { colors, space } from "@/theme";
 import { useGstMode } from "@/data/gstMode";
 import { AttachmentPicker } from "@/documents/AttachmentPicker";
 import { useFinancialAttachments } from "@/documents/useFinancialAttachments";
+import { GodownField } from "@/forms/GodownField";
+import { SerialPicker } from "@/forms/SerialFields";
 
 const REASONS = [
   "Damaged",
@@ -144,6 +151,16 @@ function NoteForm({
   const [otherReason, setOtherReason] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const bill = data.bill;
+  // Godowns (doc 37, T32): where the goods come back into / leave from; the bill's by default.
+  const godownsOn = useFeature("godowns");
+  const [godownId, setGodownId] = useState<string | undefined>(
+    bill.lines?.find((l) => l.godownId)?.godownId,
+  );
+  // Serial numbers coming back / going back (doc 37, T33), by bill line.
+  const serialsOn = useFeature("serials");
+  const [serials, setSerials] = useState<Record<number, string[]>>({});
+  const lineSerials = (index: number) =>
+    serialsOn ? (bill.lines?.[index]?.serials ?? []) : [];
   const [date, setDate] = useState(today());
   // A return can't be dated before its bill
   const minDate =
@@ -193,7 +210,13 @@ function NoteForm({
         {
           againstId: bill.id,
           date,
-          lines: chosen.map((l) => ({ index: l.index, qty: l.take })),
+          lines: chosen.map((l) => ({
+            index: l.index,
+            qty: l.take,
+            // "main" is said outright: no godown means the bill's own.
+            ...(godownsOn ? { godownId: godownId ?? "main" } : {}),
+            ...(serials[l.index]?.length ? { serials: serials[l.index] } : {}),
+          })),
           reason: reasonText,
         },
         create.mutateAsync,
@@ -273,6 +296,17 @@ function NoteForm({
               Billed {l.qty} {l.unit} × {formatINR(l.rate)}
               {l.returned ? ` · already returned ${l.returned}` : ""}
             </Txt>
+            {l.returnable > 0 && lineSerials(l.index).length ? (
+              <SerialPicker
+                label="Serial numbers returned"
+                available={lineSerials(l.index)}
+                value={serials[l.index] ?? []}
+                onChange={(picked) => {
+                  setSerials({ ...serials, [l.index]: picked });
+                  setQty({ ...qty, [l.index]: String(picked.length || "") });
+                }}
+              />
+            ) : null}
             {l.returnable > 0 ? (
               <View
                 style={{
@@ -318,6 +352,15 @@ function NoteForm({
           />
         ) : null}
       </View>
+      <GodownField
+        label={
+          isCredit
+            ? "Godown (goods come back into)"
+            : "Godown (goods go back from)"
+        }
+        value={godownId}
+        onChange={setGodownId}
+      />
 
       <View style={{ gap: space.sm }}>
         <Txt variant="label" tone="charcoal">

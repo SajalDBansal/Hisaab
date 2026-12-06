@@ -2,7 +2,7 @@ import type { InvoiceLine, Item, Voucher } from "../types";
 import { challanHoldsStock } from "./challans";
 import { bookScopeOf } from "./bookScope";
 import { baseQty, tracksStock } from "./stockInputs";
-import { stockLots } from "./stockLots";
+import { godownKey, lotQtyIn, stockJournalLots, stockLots } from "./stockLots";
 
 function laterThan(voucher: Voucher, note: Voucher) {
   return (
@@ -12,6 +12,8 @@ function laterThan(voucher: Voucher, note: Voucher) {
 }
 
 function movesLot(voucher: Voucher, line: InvoiceLine) {
+  if (voucher.stockTransfer || voucher.production)
+    return stockJournalLots(voucher).includes(line.stockLotId ?? "");
   if (voucher.inventoryAdjustment)
     return voucher.inventoryAdjustment.lotId === line.stockLotId;
   if (
@@ -83,13 +85,19 @@ export function purchaseReturnLines(
       throw new Error("Choose the original purchase stock lot in this book.");
     assertLatest(vouchers, note, { ...line, bookScope: scope });
     const qty = baseQty(line);
-    if (!Number.isFinite(qty) || qty <= 0 || qty > lot.qty)
+    // Goods go back from the godown named on the line (doc 37, T32).
+    const key = godownKey(line.godownId);
+    const here = lotQtyIn(lot, key);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > here)
       throw new Error(
-        `Only ${lot.qty} units remain in ${lot.number} on this date.`,
+        `Only ${here} units remain in ${lot.number}${here < lot.qty ? " in this godown" : ""} on this date.`,
       );
     const stockCost = carryingCost(lot.value, qty, lot.qty);
     lot.qty = (Math.round(lot.qty * 1000) - Math.round(qty * 1000)) / 1000;
     lot.value -= stockCost;
+    if (lot.godowns)
+      lot.godowns[key] =
+        (Math.round(here * 1000) - Math.round(qty * 1000)) / 1000;
     return { ...line, stockCost, bookScope: scope };
   });
 }

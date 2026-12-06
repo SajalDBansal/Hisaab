@@ -47,6 +47,7 @@ import { space } from "@/theme";
 import { AttachmentPicker } from "@/documents/AttachmentPicker";
 import { useFinancialAttachments } from "@/documents/useFinancialAttachments";
 import { useApprovalSave } from "@/forms/approvalSave";
+import { useBankLinePrefill, useLinkBankLine } from "@/forms/bankLine";
 
 /** Common expense heads. "Other" lets the user type their own. */
 const HEADS = [
@@ -65,17 +66,22 @@ const HEADS = [
 export default function NewExpenseScreen() {
   const attachments = useFinancialAttachments();
   const ledgers = useLedgers();
-  const [date, setDate] = useState(today());
+  // Made from a bank statement line (doc 37, T45): filled from it, matched when saved.
+  const bankLine = useBankLinePrefill();
+  const linkBankLine = useLinkBankLine();
+  const [date, setDate] = useState(bankLine?.date ?? today());
   const [bookScope, setBookScope] = useBookScope();
   const nextNumber = useNextNumber("expense", undefined, date);
   const createExpense = useCreateExpense();
 
   const [head, setHead] = useState("");
   const [otherHead, setOtherHead] = useState("");
-  const [amountText, setAmountText] = useState("");
-  const [mode, setMode] = useState<PaymentMode>("cash");
-  const [bankId, setBankId] = useState("");
-  const [note, setNote] = useState("");
+  const [amountText, setAmountText] = useState(
+    bankLine ? (bankLine.amount / 100).toFixed(2) : "",
+  );
+  const [mode, setMode] = useState<PaymentMode>(bankLine ? "bank" : "cash");
+  const [bankId, setBankId] = useState(bankLine?.ledgerId ?? "");
+  const [note, setNote] = useState(bankLine?.narration ?? "");
   const [pickBank, setPickBank] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // GST on the supplier's bill: only a regular firm claims it as input credit.
@@ -161,7 +167,8 @@ export default function NewExpenseScreen() {
         input,
         createExpense.mutateAsync,
       );
-      router.replace(`/voucher/${saved.id}`);
+      if (bankLine) await linkBankLine(bankLine, saved.id);
+      else router.replace(`/voucher/${saved.id}`);
     } catch (e) {
       showError("Couldn't save", e);
     }

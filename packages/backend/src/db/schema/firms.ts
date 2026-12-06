@@ -1,3 +1,4 @@
+import type { TaxSection } from "@repo/core";
 import {
   boolean,
   date,
@@ -147,6 +148,25 @@ export const salesControls = pgTable("sales_controls", {
   stockPolicy: stockPolicy("stock_policy").notNull().default("warn"),
   // Delivery challans move stock (doc 37, T04); each challan stores what it did.
   challanStock: boolean("challan_stock").notNull().default(true),
+  ...stamps,
+});
+
+// Optional modules (doc 37, Phase 3): { godowns: true, ... }. A JSON object so a
+// new module needs no migration; missing keys are off.
+export const firmFeatures = pgTable("firm_features", {
+  firmId: firmKey(),
+  features: jsonb("features")
+    .$type<Record<string, boolean>>()
+    .notNull()
+    .default({}),
+  ...stamps,
+});
+
+// TDS and TCS sections master (doc 37, T29): the firm's list as one JSON array;
+// without a row the common sections apply.
+export const firmTaxSections = pgTable("firm_tax_sections", {
+  firmId: firmKey(),
+  sections: jsonb("sections").$type<TaxSection[]>().notNull().default([]),
   ...stamps,
 });
 

@@ -55,12 +55,18 @@ import { salespersonRoutes } from "./modules/catalog/salespersons.routes";
 import { priceListRoutes } from "./modules/catalog/priceLists.routes";
 import { roleRoutes } from "./modules/roles/roles.routes";
 import { recurringRoutes } from "./modules/recurring/recurring.routes";
+import { entryImportRoutes } from "./modules/entryImports/entryImports.routes";
+import { bankStatementRoutes } from "./modules/bankStatements/bankStatements.routes";
 import { bookControlRoutes } from "./modules/settings/bookControls";
 import { openingAllocationRoutes } from "./modules/settings/openingAllocations";
 import { yearEndRoutes } from "./modules/settings/yearEnd";
 import { importRoutes } from "./modules/imports/imports.routes";
 import { loanRoutes } from "./modules/loans/loans.routes";
 import { inventoryRoutes } from "./modules/inventory/inventory.routes";
+import { godownRoutes } from "./modules/inventory/godowns.routes";
+import { payrollRoutes } from "./modules/payroll/payroll.routes";
+import { manufacturingRoutes } from "./modules/inventory/manufacturing.routes";
+import { jobWorkRoutes } from "./modules/inventory/jobWork.routes";
 import { settlementRoutes } from "./modules/settlements/settlements.routes";
 import { associateRoutes } from "./modules/associates/associates.routes";
 import { orderFulfillmentRoutes } from "./modules/order-fulfillment/orderFulfillment.routes";
@@ -210,6 +216,8 @@ export async function buildApp({
   await app.register(priceListRoutes, { db, prefix: "/v1" });
   await app.register(roleRoutes, { db, prefix: "/v1" });
   await app.register(recurringRoutes, { db, prefix: "/v1" });
+  await app.register(entryImportRoutes, { db, prefix: "/v1" });
+  await app.register(bankStatementRoutes, { db, prefix: "/v1" });
   await app.register(bookControlRoutes, { db, prefix: "/v1" });
   await app.register(openingAllocationRoutes, { db, prefix: "/v1" });
   await app.register(yearEndRoutes, { db, prefix: "/v1" });
@@ -221,6 +229,10 @@ export async function buildApp({
   });
   await app.register(loanRoutes, { db, prefix: "/v1" });
   await app.register(inventoryRoutes, { db, prefix: "/v1" });
+  await app.register(godownRoutes, { db, prefix: "/v1" });
+  await app.register(payrollRoutes, { db, prefix: "/v1" });
+  await app.register(manufacturingRoutes, { db, prefix: "/v1" });
+  await app.register(jobWorkRoutes, { db, prefix: "/v1" });
   await app.register(settlementRoutes, { db, prefix: "/v1" });
   await app.register(associateRoutes, { db, prefix: "/v1" });
   await app.register(orderFulfillmentRoutes, {

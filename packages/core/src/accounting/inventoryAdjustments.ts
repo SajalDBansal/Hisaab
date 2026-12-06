@@ -8,7 +8,60 @@ import type {
 import { challanMovesStock } from "./challans";
 import type { Books } from "./generalLedger";
 import { acc, describeAccount, groupInfo } from "./accounts";
-import { stockLots } from "./stockLots";
+import { assertSerials, cleanSerials, needsSerials } from "./serials";
+
+/**
+ * The serials a count or loss of a serial-tracked item moves (doc 37, T33):
+ * one per unit removed or added, checked against the stock they leave or the
+ * serials already in the books.
+ */
+function serialsMoved(
+  books: Books,
+  item: Item,
+  input: StockAdjustmentInput,
+  difference: number,
+): { serials?: string[] } {
+  const serials = cleanSerials(input.serials);
+  if (!needsSerials(books, item) || input.kind === "landed-cost") {
+    if (serials.length)
+      throw new Error(`${item.name} doesn't track serial numbers.`);
+    return {};
+  }
+  const units = Math.abs(difference);
+  if (serials.length !== units)
+    throw new Error(
+      `List ${units} serial number${units === 1 ? "" : "s"} of ${item.name} ${difference < 0 ? "removed" : "added"} (${serials.length} given).`,
+    );
+  const trial: Voucher = {
+    id: "adjustment-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    createdAt: new Date().toISOString(),
+    inventoryAdjustment: {
+      kind: input.kind,
+      itemId: item.id,
+      lotId: input.lotId,
+      quantity: difference,
+      value: 0,
+      reason: input.reason,
+      ...(input.godownId ? { godownId: input.godownId } : {}),
+      serials,
+    },
+  };
+  assertSerials(books.items, [...books.vouchers, trial], trial);
+  return { serials };
+}
+import {
+  godownKey,
+  lotQtyIn,
+  MAIN_GODOWN,
+  stockJournalItems,
+  stockJournalLots,
+  stockLots,
+} from "./stockLots";
 
 export interface StockAdjustmentInput {
   kind: "count" | "damage" | "landed-cost";
@@ -21,11 +74,17 @@ export interface StockAdjustmentInput {
   amount?: number;
   offsetAccount?: string;
   reason: string;
+  /** The godown counted or damaged (doc 37, T32); missing = main. */
+  godownId?: string;
+  /** Serials removed (loss, count down) or added (count up), doc 37 T33. */
+  serials?: string[];
 }
 
 const quantity = (value: number) => Math.round(value * 1000) / 1000;
 const movesStock = (voucher: Voucher) =>
   !!voucher.inventoryAdjustment ||
+  !!voucher.stockTransfer ||
+  !!voucher.production ||
   ["sale", "purchase", "credit-note", "debit-note"].includes(voucher.type) ||
   challanMovesStock(voucher);
 
@@ -38,6 +97,7 @@ function assertLatest(books: Books, item: Item, date: string) {
         movesStock(v) &&
         v.date > date &&
         (v.inventoryAdjustment?.itemId === item.id ||
+          stockJournalItems(v).includes(item.id) ||
           v.lines?.some((line) => line.itemId === item.id)),
     )
   )
@@ -80,8 +140,11 @@ export function prepareStockAdjustment(
     (row) => row.id === input.lotId,
   );
   if (!lot) throw new Error("Stock lot not found.");
+  const key = godownKey(input.godownId);
+  // A count or damage is of the stock in one godown; landed cost is of the whole lot.
+  const inGodown = input.kind === "landed-cost" ? lot.qty : lotQtyIn(lot, key);
   if (
-    quantity(input.expectedQty) !== lot.qty ||
+    quantity(input.expectedQty) !== inGodown ||
     input.expectedValue !== lot.value
   )
     throw new Error(
@@ -93,9 +156,9 @@ export function prepareStockAdjustment(
     input.kind === "landed-cost"
       ? 0
       : input.kind === "count"
-        ? quantity((input.quantity ?? 0) - lot.qty)
+        ? quantity((input.quantity ?? 0) - inGodown)
         : -quantity(input.quantity ?? 0);
-  if (lot.qty + difference < 0)
+  if (inGodown + difference < 0)
     throw new Error("The adjustment exceeds the available stock.");
   if (input.kind === "landed-cost" && lot.qty <= 0)
     throw new Error("Only stock still on hand can receive landed cost.");
@@ -126,6 +189,10 @@ export function prepareStockAdjustment(
     quantity: difference,
     value,
     reason: input.reason,
+    ...(input.kind !== "landed-cost" && key !== MAIN_GODOWN
+      ? { godownId: key }
+      : {}),
+    ...serialsMoved(books, item, input, difference),
   };
   return {
     movement,
@@ -188,6 +255,7 @@ export function prepareStockReversal(
           (v.createdAt > original.createdAt ||
             (v.createdAt === original.createdAt && index > originalIndex)))) &&
       (v.inventoryAdjustment?.lotId === movement.lotId ||
+        stockJournalLots(v).includes(movement.lotId) ||
         v.lines?.some(
           (line) =>
             line.itemId === item.id &&

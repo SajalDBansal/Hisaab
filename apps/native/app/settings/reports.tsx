@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
+import { usePayrollOn } from "@/data/payrollHooks";
 import { View } from "react-native";
 import { ReportRequest as RequestSchema } from "@repo/contracts";
 import {
@@ -8,7 +9,10 @@ import {
   REPORT_IDS,
   REPORTS,
   PARENT_GROUP_REPORTS,
+  COST_REPORTS,
+  PAYROLL_REPORTS,
   addDays,
+  canSeeCosts,
   financialYear,
   periodRange,
   reportHtml,
@@ -65,6 +69,7 @@ const SUPPLIER_REPORTS: ReportId[] = [
   "purchases-by-item",
   "purchase-orders-register",
 ];
+import { useData } from "@/data/DataProvider";
 import { useChart, useExportReport, useFirm, useParties } from "@/data/queries";
 import { saveReportFile, type ReportFormat } from "@/data/reportFile";
 import { ReportPreferencesControls } from "@/data/reportPreferencesControls";
@@ -120,6 +125,11 @@ function ReportForm({ firm }: { firm: Firm }) {
   const chart = useChart();
   const parties = useParties();
   const exporter = useExportReport();
+  // Reports built on stock cost are hidden from roles that can't see costs.
+  const { role } = useData();
+  const costs = canSeeCosts(role);
+  // Salaries only while payroll is on and for the accounts right (doc 37, T48).
+  const payroll = usePayrollOn();
   const periods = useMemo(() => periodOptions(firm), [firm]);
   const initial = periods.find((p) => p.id === "fy")!;
   const [request, setRequest] = useState<ReportRequest>({
@@ -166,7 +176,11 @@ function ReportForm({ firm }: { firm: Firm }) {
     .map((p) => ({ id: p.id, title: p.name }));
   const options: PickerOption[] =
     picker === "report"
-      ? REPORT_IDS.map((id) => ({
+      ? REPORT_IDS.filter(
+          (id) =>
+            (costs || !COST_REPORTS.includes(id)) &&
+            (payroll || !PAYROLL_REPORTS.includes(id)),
+        ).map((id) => ({
           id,
           title: REPORTS[id].title,
           subtitle: REPORTS[id].category,

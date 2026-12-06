@@ -10,6 +10,8 @@ import { Pressable, View } from "react-native";
 import {
   allowedDates,
   TDS_SECTIONS,
+  activeSections,
+  firmTaxSections,
   tdsBase,
   amountInWords,
   autoAllocate,
@@ -58,9 +60,11 @@ import {
   useNextNumber,
   useParties,
   useParty,
+  useTaxSections,
 } from "@/data/queries";
 import { colors, radius, space } from "@/theme";
 import { useApprovalSave } from "@/forms/approvalSave";
+import { useLinkBankLine, type BankLinePrefill } from "./bankLine";
 
 export type MoneyKind = "receipt" | "payment";
 
@@ -119,10 +123,13 @@ export function MoneyForm({
   kind,
   initialPartyId,
   refund = false,
+  bankLine,
 }: {
   kind: MoneyKind;
   initialPartyId?: string;
   refund?: boolean;
+  /** Made from a bank statement line (doc 37, T45): filled from it, matched to it when saved. */
+  bankLine?: BankLinePrefill;
 }) {
   const text = refund ? REFUND_TEXT[kind] : TEXT[kind];
   const { role } = useData();
@@ -134,7 +141,8 @@ export function MoneyForm({
     (kind === "receipt") !== refund ? "customer" : "supplier",
   );
   const ledgers = useLedgers();
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(bankLine?.date ?? today());
+  const linkBankLine = useLinkBankLine();
   const nextNumber = useNextNumber(kind, undefined, date);
   const createReceipt = useCreateReceipt();
   const createPayment = useCreatePayment();
@@ -142,10 +150,14 @@ export function MoneyForm({
 
   // ---- Form state ---------------------------------------------------------------
   const [partyId, setPartyId] = useState<string | undefined>(initialPartyId);
-  const [amountText, setAmountText] = useState("");
-  const [mode, setMode] = useState<PaymentMode>("cash");
-  const [bankId, setBankId] = useState("");
-  const [reference, setReference] = useState("");
+  const [amountText, setAmountText] = useState(
+    bankLine ? (bankLine.amount / 100).toFixed(2) : "",
+  );
+  const [mode, setMode] = useState<PaymentMode>(bankLine ? "bank" : "cash");
+  const [bankId, setBankId] = useState(bankLine?.ledgerId ?? "");
+  const [reference, setReference] = useState(
+    bankLine ? bankLine.reference || bankLine.narration.slice(0, 60) : "",
+  );
   /** Amount typed against each bill, keyed by bill id (rupees as text). */
   const [allocated, setAllocated] = useState<Record<string, string> | null>(
     null,
@@ -154,6 +166,13 @@ export function MoneyForm({
   const [tdsSection, setTdsSection] = useState(TDS_SECTIONS[0].section);
   const [tdsRateText, setTdsRateText] = useState(String(TDS_SECTIONS[0].rate));
   const [picker, setPicker] = useState<"party" | "bank" | null>(null);
+  // Sections from the firm's TDS/TCS master (doc 37, T29).
+  const taxSections = useTaxSections();
+  const tdsOptions = activeSections(
+    firmTaxSections(taxSections.data?.sections),
+    "tds",
+  );
+  const isReceipt = kind === "receipt";
   const [showErrors, setShowErrors] = useState(false);
 
   const party = useParty(partyId ?? "");
@@ -190,7 +209,7 @@ export function MoneyForm({
   const tdsRate = Number(tdsRateText) || 0;
   // GST shown on the bills is left out of the TDS base.
   const tds =
-    kind === "payment" && !refund && withTds && amount
+    !refund && withTds && amount
       ? calcTds(tdsBase(amount, allocations), tdsRate)
       : 0;
   /** Money that actually leaves or enters the cash/bank account. */
@@ -234,7 +253,7 @@ export function MoneyForm({
   const pickSection = (section: string) => {
     setTdsSection(section);
     setTdsRateText(
-      String(TDS_SECTIONS.find((s) => s.section === section)?.rate ?? 0),
+      String(tdsOptions.find((s) => s.section === section)?.rate ?? 0),
     );
   };
 
@@ -294,7 +313,8 @@ export function MoneyForm({
           ? createReceipt.mutateAsync
           : createPayment.mutateAsync,
       );
-      router.replace(`/voucher/${saved.id}`);
+      if (bankLine) await linkBankLine(bankLine, saved.id);
+      else router.replace(`/voucher/${saved.id}`);
     } catch (e) {
       showError("Couldn't save", e);
     }
@@ -307,7 +327,10 @@ export function MoneyForm({
       return kind === "receipt"
         ? "Enter the amount received"
         : "Enter the amount to pay";
-    if (tds) return `TDS ${formatINR(tds)} kept back`;
+    if (tds)
+      return isReceipt
+        ? `TDS ${formatINR(tds)} deducted by the customer`
+        : `TDS ${formatINR(tds)} kept back`;
     if (refund) return "Refund of unused credit";
     return leftover > 0
       ? `${formatINR(leftover)} on account`
@@ -378,7 +401,11 @@ export function MoneyForm({
       <Card variant="soft" style={{ alignItems: "center", gap: space.sm }}>
         <View style={{ flexDirection: "row", alignSelf: "stretch" }}>
           <AmountField
-            label={text.amountLabel}
+            label={
+              isReceipt && withTds
+                ? "Bills settled, with TDS ₹"
+                : text.amountLabel
+            }
             value={amountText}
             onChangeText={setAmountText}
             error={showErrors && !amount ? "Enter the amount." : undefined}
@@ -394,7 +421,7 @@ export function MoneyForm({
           text={`Up to ${formatINR(refundable ?? 0)} of unused credit can be refunded in the ${bookScope === "gst" ? "GST" : "non-GST"} book.`}
         />
       ) : null}
-      {kind === "payment" && !refund ? (
+      {!refund ? (
         <View style={{ gap: space.md }}>
           <Txt variant="heading">TDS</Txt>
           <Segmented
@@ -402,7 +429,10 @@ export function MoneyForm({
             onChange={(v) => setWithTds(v === "yes")}
             options={[
               { value: "no", label: "No TDS" },
-              { value: "yes", label: "Deduct TDS" },
+              {
+                value: "yes",
+                label: isReceipt ? "Customer deducted TDS" : "Deduct TDS",
+              },
             ]}
           />
           {withTds ? (
@@ -414,7 +444,7 @@ export function MoneyForm({
                   gap: space.sm,
                 }}
               >
-                {TDS_SECTIONS.map((s) => (
+                {tdsOptions.map((s) => (
                   <Chip
                     key={s.section}
                     label={`${s.section} · ${s.label}`}
@@ -440,7 +470,7 @@ export function MoneyForm({
                 />
                 <View style={{ flex: 1, paddingBottom: 12 }}>
                   <Txt variant="small" tone="body">
-                    TDS kept back
+                    {isReceipt ? "TDS receivable" : "TDS kept back"}
                   </Txt>
                   <Money value={tds} variant="bodyStrong" />
                   {amount && tdsBase(amount, allocations) !== amount ? (
@@ -461,7 +491,11 @@ export function MoneyForm({
                   value={`−${formatINR(tds)}`}
                 />
                 <KeyValue
-                  label="Net paid from bank/cash"
+                  label={
+                    isReceipt
+                      ? "Received in bank/cash"
+                      : "Net paid from bank/cash"
+                  }
                   value={formatINR(net)}
                   strong
                 />

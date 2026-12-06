@@ -147,6 +147,34 @@ export const BrandingView = Branding.extend({ version: z.number().int() });
 export const OverdueSalesPolicy = z.enum(["off", "warn", "block"]);
 /** Stock control (doc 37, T37): what the minimum stock level does to a new sale. */
 export const StockPolicy = z.enum(["warn", "block"]);
+/** Optional modules a firm switches on (doc 37, Phase 3); all off by default. */
+export const FeatureKey = z.enum([
+  "godowns",
+  "serials",
+  "barcodes",
+  "manufacturing",
+  "jobWork",
+  "payroll",
+  "tcs",
+]);
+export const FirmFeatures = z.object({
+  godowns: z.boolean(),
+  serials: z.boolean(),
+  barcodes: z.boolean(),
+  manufacturing: z.boolean(),
+  jobWork: z.boolean(),
+  payroll: z.boolean(),
+  tcs: z.boolean(),
+});
+/** A change: only the switches sent are changed; an unknown switch is refused. */
+export const FirmFeaturesUpdate = FirmFeatures.partial().strict();
+export const FirmFeaturesView = z.object({
+  features: FirmFeatures,
+  version: z.number().int(),
+});
+export type FeatureKey = z.infer<typeof FeatureKey>;
+export type FirmFeaturesView = z.infer<typeof FirmFeaturesView>;
+
 export const SalesControls = z.object({
   overdueSales: OverdueSalesPolicy,
   // Optional: older apps send only the overdue policy; the saved one is kept.
@@ -174,3 +202,23 @@ export type SalesControls = z.infer<typeof SalesControls>;
 export type SalesControlsView = z.infer<typeof SalesControlsView>;
 export type Branding = z.infer<typeof Branding>;
 export type BrandingView = z.infer<typeof BrandingView>;
+
+/** A TDS or TCS section in the firm's master (doc 37, T29). */
+export const TaxSection = z.strictObject({
+  kind: z.enum(["tds", "tcs"]),
+  section: z.string().trim().min(2).max(20),
+  label: z.string().trim().min(1).max(80),
+  rate: z.number().min(0).max(100),
+  threshold: z.string().max(200),
+  active: z.boolean(),
+});
+export const TaxSectionsView = z.object({
+  sections: z.array(TaxSection),
+  version: z.number().int(),
+});
+/** Replace the whole list. */
+export const TaxSectionsUpdate = z.strictObject({
+  sections: z.array(TaxSection).min(1).max(60),
+});
+export type TaxSection = z.infer<typeof TaxSection>;
+export type TaxSectionsView = z.infer<typeof TaxSectionsView>;

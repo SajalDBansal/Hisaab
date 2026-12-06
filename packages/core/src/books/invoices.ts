@@ -26,6 +26,8 @@ import { saleMargin, type SaleMargin } from "../accounting/saleMargin";
 import { bookScopeOf } from "../accounting/bookScope";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { tracksStock } from "../accounting/stockInputs";
+import { checkLineGodowns } from "../accounting/godowns";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { belowMinimum, belowMinimumMessage } from "../accounting/stockPolicy";
 import {
   itemTaxType,
@@ -35,6 +37,8 @@ import {
 } from "../accounting/taxType";
 import { captureVoucherSnapshot } from "../accounting/voucherSnapshot";
 import { addDays } from "../dates";
+import { featureOffMessage, featureOn } from "../features";
+import { tcsFor, type TcsCollection } from "../accounting/taxSections";
 import type {
   BillDiscountInput,
   ExtraCharge,
@@ -271,22 +275,35 @@ export function billParts(
   const side = sideOf(type) ?? "sale";
   // Batch and expiry belong to goods bought (doc 37, T38).
   const keepBatch = (line: InvoiceLine): InvoiceLine => {
-    if (
-      type === "purchase" &&
-      tracksStock(db.items.find((i) => i.id === line.itemId))
-    )
+    const goods = tracksStock(db.items.find((i) => i.id === line.itemId));
+    // A godown (doc 37, T32) belongs to goods only.
+    const { godownId: _g, ...plain } = line;
+    void _g;
+    const kept = goods ? line : plain;
+    if (type === "purchase" && goods)
       return {
-        ...line,
+        ...kept,
         batchNumber: line.batchNumber?.trim() || undefined,
         expiryDate: line.expiryDate || undefined,
       };
-    const { batchNumber: _b, expiryDate: _e, ...rest } = line;
+    const { batchNumber: _b, expiryDate: _e, ...rest } = kept;
     void [_b, _e];
     return rest;
   };
   const lines: InvoiceLine[] = applyGstMode(
-    input.lines.map((line) =>
-      keepBatch(savedLineDetails(db, line, previousLines)),
+    checkLineSerials(
+      db,
+      checkLineGodowns(
+        db,
+        input.lines.map((line) =>
+          keepBatch(savedLineDetails(db, line, previousLines)),
+        ),
+        type === "purchase",
+        previousLines,
+      ),
+      // Serial-tracked goods list one serial per unit on bills (doc 37, T33).
+      type === "purchase" || type === "sale",
+      previousLines,
     ),
     mode,
     side,
@@ -421,6 +438,8 @@ function createInvoice(
         : saleDocFor(mode, lines)
       : undefined;
   const totals = calcInvoice({ lines, charges, interState });
+  // TCS on sales (doc 37, T28): only with the module on, never on retail bills.
+  const tcs = saleTcs(db, type, input.tcs, totals.grandTotal, !!input.retail);
   // New bills only: existing purchases keep what they were saved with.
   if (type === "purchase" && totals.tax > 0 && !party.gstin?.trim())
     throw new Error(UNREGISTERED_SUPPLIER_GST_MESSAGE);
@@ -471,7 +490,8 @@ function createInvoice(
     dueDate: addDays(input.date, party.creditDays),
     supplierInvoiceNo:
       type === "purchase" ? input.supplierInvoiceNo : undefined,
-    amount: totals.grandTotal,
+    amount: totals.grandTotal + (tcs?.amount ?? 0),
+    ...(tcs ? { tcs } : {}),
     narration: input.narration,
     pendingSync: options.pendingSync,
     createdAt: new Date().toISOString(),
@@ -481,6 +501,7 @@ function createInvoice(
     [...stockForInvoice(db, input), invoice],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  assertSerials(db.items, [...stockForInvoice(db, input), invoice], invoice);
   // Stock control (doc 37, T37): "block" refuses a new sale leaving goods under their minimum.
   if (
     type === "sale" &&
@@ -604,4 +625,25 @@ export function markConverted(
   source.convertedToId = into.id;
   into.sourceId = source.id;
   logAudit(db, "converted", source, [], `Turned into ${into.number}`);
+}
+
+/**
+ * TCS for a sale (doc 37, T28): only sales, only with TCS switched on in
+ * Settings → Features, never on retail bills. Worked out on the bill total.
+ */
+export function saleTcs(
+  db: Pick<Db, "firmFeatures">,
+  type: string,
+  input: { section: string; rate: number } | null | undefined,
+  billTotal: number,
+  retail = false,
+): TcsCollection | undefined {
+  if (!input) return undefined;
+  if (type !== "sale") throw new Error("TCS is collected on sales only.");
+  if (retail) throw new Error("Retail bills don't collect TCS.");
+  if (!featureOn(db.firmFeatures?.features, "tcs"))
+    throw new Error(featureOffMessage("tcs"));
+  if (!Number.isFinite(input.rate) || input.rate < 0 || input.rate > 100)
+    throw new Error("Use a TCS rate from 0 to 100%.");
+  return tcsFor(billTotal, input);
 }

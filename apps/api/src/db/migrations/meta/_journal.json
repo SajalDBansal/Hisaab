@@ -330,6 +330,55 @@
       "when": 1795603610545,
       "tag": "0046_salespersons_price_lists_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795625858762,
+      "tag": "0047_firm_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796026184704,
+      "tag": "0048_cheque_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796132519272,
+      "tag": "0049_tds_tcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796455553274,
+      "tag": "0050_entry_imports_bank_statements",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796455762856,
+      "tag": "0051_godowns_serials",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796457119423,
+      "tag": "0052_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796536717508,
+      "tag": "0053_manufacturing_jobwork_barcodes",
+      "breakpoints": true
     }
   ]
 }
