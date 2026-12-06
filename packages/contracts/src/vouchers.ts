@@ -17,7 +17,12 @@ import { Item, TaxType, Unit, BookScope } from "./items";
 import { Firm } from "./firms";
 import { Party } from "./parties";
 import { GstMode, InvoiceSettings, PrintLayout } from "./settings";
-import { InventoryAdjustment, StockTransfer } from "./inventory";
+import {
+  InventoryAdjustment,
+  JobWork,
+  Production,
+  StockTransfer,
+} from "./inventory";
 import {
   DeliverySnapshot,
   CommissionSnapshot,
@@ -427,6 +432,10 @@ export const Voucher = z.object({
   inventoryAdjustment: InventoryAdjustment.optional(),
   /** Stock transfers between godowns (doc 37, T32). */
   stockTransfer: StockTransfer.optional(),
+  /** Production (doc 37, T40). */
+  production: Production.optional(),
+  /** Job work (doc 37, T41). */
+  jobWork: JobWork.optional(),
   bookScope: BookScope.optional(),
   id: Id,
   type: VoucherType,

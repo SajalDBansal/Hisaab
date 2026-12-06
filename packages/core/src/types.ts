@@ -288,6 +288,8 @@ export interface Item {
   godownLevels?: Record<string, number>;
   /** Each unit has a serial / IMEI number (doc 37, T33), while the serials module is on. */
   trackSerials?: boolean;
+  /** Barcode printed on labels and scanned on bills (doc 37, T34); unique per firm. */
+  barcode?: string;
 }
 
 /** A place stock is kept (doc 37, T32). The main godown is built in and not stored. */
@@ -314,8 +316,82 @@ export interface StockTransfer {
   /** Missing = the main godown. */
   fromGodownId?: ID;
   toGodownId?: ID;
+  /** Job work (doc 37, T41): stock goes to, or comes back from, this job worker. */
+  fromJobWorkerId?: ID;
+  toJobWorkerId?: ID;
   lines: StockTransferLine[];
   reason?: string;
+}
+
+/** An item and quantity (base unit) on a job work entry (doc 37, T41). */
+export interface JobWorkLine {
+  itemId: ID;
+  qty: number;
+}
+
+/**
+ * Job work (doc 37, T41): an order, or material sent / received. Out = you
+ * send material to a job worker (the stock moves with the entry's transfer
+ * and production); in = a principal's material, kept as quantities only.
+ */
+export interface JobWork {
+  kind: "order" | "send" | "receive";
+  side: "out" | "in";
+  partyId: ID;
+  orderId?: ID;
+  lines: JobWorkLine[];
+  /** Orders: goods expected back (out) or to deliver (in); receives: goods made. */
+  output?: JobWorkLine[];
+  dueDate?: ISODate;
+  note?: string;
+}
+
+/** One component of a bill of materials (doc 37, T40), per the BOM's output quantity. */
+export interface BomComponent {
+  itemId: ID;
+  qty: number;
+  /** Extra used up in making, as a percentage of `qty` (0-100). */
+  wastagePct?: number;
+}
+
+/** A bill of materials (doc 37, T40): what `outputQty` units of a finished item use. */
+export interface Bom {
+  id: ID;
+  /** The finished item; one BOM per item. */
+  itemId: ID;
+  outputQty: number;
+  components: BomComponent[];
+  note?: string;
+  active: boolean;
+  version?: number;
+}
+
+/** Stock a production consumed from one lot, at its FIFO cost. */
+export interface ProductionComponent {
+  itemId: ID;
+  lotId: string;
+  qty: number;
+  stockCost: Paise;
+}
+
+/**
+ * A production entry (doc 37, T40): a journal with no postings that consumes
+ * components oldest first and makes a finished lot valued at their cost.
+ */
+export interface Production {
+  /** The finished item and how many units (base unit) were made. */
+  itemId: ID;
+  qty: number;
+  /** Value of the finished lot: the components' FIFO cost. */
+  stockCost: Paise;
+  bookScope: BookScope;
+  /** Where the finished goods go and, without a job worker, where components come from. */
+  godownId?: ID;
+  /** Job work (doc 37, T41): components were with this job worker and turned into the goods there. */
+  jobWorkerId?: ID;
+  bomId?: ID;
+  components: ProductionComponent[];
+  note?: string;
 }
 
 /** A unit of measure the firm uses, e.g. Nos, Kg, Tray. */
@@ -547,6 +623,10 @@ export interface Voucher {
   inventoryAdjustment?: InventoryAdjustment;
   /** Stock transfers between godowns (doc 37, T32): a journal with no postings. */
   stockTransfer?: StockTransfer;
+  /** Production (doc 37, T40): components into a finished lot, no postings. */
+  production?: Production;
+  /** Job work orders and material entries (doc 37, T41); no postings. */
+  jobWork?: JobWork;
   delivery?: DeliverySnapshot;
   commission?: CommissionSnapshot;
   fulfillmentManaged?: boolean;

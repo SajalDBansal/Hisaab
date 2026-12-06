@@ -8,6 +8,7 @@ import {
   bookScopeOf,
   stockLots,
   serialIssues,
+  stockJournalItems,
   godownKey,
   lotQtyIn,
   stockMovements,
@@ -365,7 +366,7 @@ function checkPostings(data: FirmExportData, vouchers: CoreVoucher[]) {
         lines.length === 0;
       // Stock transfers between godowns (doc 37, T32) post nothing.
       const transferOnly =
-        !!voucher.stockTransfer &&
+        !!(voucher.stockTransfer || voucher.production || voucher.jobWork) &&
         !voucher.inventoryAdjustment &&
         !voucher.lines?.length &&
         voucher.amount === 0 &&
@@ -1083,6 +1084,7 @@ function restoreItem(item: FirmExportData["items"][number]): Item {
     ...itemExtras(item),
     maxStock: item.maxStock ?? undefined,
     godownLevels: item.godownLevels ?? undefined,
+    barcode: item.barcode ?? undefined,
   };
 }
 
@@ -1231,10 +1233,7 @@ function checkStock(data: FirmExportData, vouchers: CoreVoucher[]) {
   for (const voucher of vouchers)
     for (const itemId of new Set([
       ...(voucher.lines?.map((line) => line.itemId) ?? []),
-      ...(voucher.inventoryAdjustment
-        ? [voucher.inventoryAdjustment.itemId]
-        : []),
-      ...(voucher.stockTransfer?.lines.map((line) => line.itemId) ?? []),
+      ...stockJournalItems(voucher),
     ])) {
       const entries = byItem.get(itemId) ?? [];
       entries.push(voucher);

@@ -1,5 +1,6 @@
 /** Parties and items. */
 import { trackSerialsBlocker } from "../accounting/serials";
+import { itemBarcode } from "../print/barcode";
 import { priceListSideOf } from "../priceLists";
 import { gstModeOf } from "../accounting/gstMode";
 import { storedCustomValues } from "../customFields";
@@ -172,6 +173,7 @@ function checkItemUnits(db: Db, i: ItemInput, current?: Item) {
 
 export function createItem(db: Db, input: ItemInput): Item {
   const i = cleanItem(input);
+  i.barcode = itemBarcode(db.firmFeatures?.features, undefined, i);
   const problem = firstError(
     checkItem(i, db.items, undefined, gstModeOf(db.firm)),
   );
@@ -202,6 +204,7 @@ export function updateItem(db: Db, id: ID, input: ItemInput): Item {
   const item = db.items.find((x) => x.id === id);
   if (!item) throw new Error("Item not found");
   const i = cleanItem(input);
+  i.barcode = itemBarcode(db.firmFeatures?.features, item, i);
   const problem = firstError(checkItem(i, db.items, id, gstModeOf(db.firm)));
   if (problem) throw new Error(problem);
   checkItemUnits(db, i, item);

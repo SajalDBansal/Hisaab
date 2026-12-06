@@ -89,6 +89,13 @@ export function restoreIds(data: FirmExportData) {
       );
       lotItems.set(old, line.itemId);
     }
+  // Production lots (doc 37, T40) are named after their voucher.
+  for (const voucher of data.vouchers)
+    if (voucher.production) {
+      const old = `production:${voucher.id}`;
+      lots.set(old, `production:${id(voucher.id)}`);
+      lotItems.set(old, voucher.production.itemId);
+    }
   function lot(value: string, itemId: string): string;
   function lot(value: string | null, itemId: string): string | null;
   function lot(value: string | null, itemId: string) {
@@ -192,6 +199,11 @@ export function remapBooks(source: FirmExportData, name: string) {
   // Price lists (doc 37, T36): item rates and the parties' lists.
   for (const row of data.priceLists ?? [])
     for (const rate of row.rates) rate.itemId = ids.id(rate.itemId);
+  // Bills of materials (doc 37, T40).
+  for (const row of data.boms ?? []) {
+    row.itemId = ids.id(row.itemId);
+    for (const part of row.components) part.itemId = ids.id(part.itemId);
+  }
   for (const row of data.parties)
     if (row.priceListId) row.priceListId = ids.id(row.priceListId);
   // Payroll (doc 37, T48): employees, journals, cash/bank and deduction accounts.

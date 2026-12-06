@@ -61,6 +61,30 @@ export const MAIN_GODOWN = "main";
 export const MAIN_GODOWN_NAME = "Main godown";
 /** A line's or lot's godown: a missing id means the main godown. */
 export const godownKey = (id?: string | null) => id || MAIN_GODOWN;
+/** Stock sent to a job worker (doc 37, T41) stays yours, kept under this key. */
+export const jobWorkerKey = (partyId: string) => `jw:${partyId}`;
+export const isJobWorkerKey = (key: string) => key.startsWith("jw:");
+/** The lot a production entry makes (doc 37, T40). */
+export const productionLotId = (v: Pick<Voucher, "id">) => `production:${v.id}`;
+
+/** Items whose stock a voucher moves by its transfer, production or count. */
+export function stockJournalItems(v: Voucher): string[] {
+  return [
+    ...(v.inventoryAdjustment ? [v.inventoryAdjustment.itemId] : []),
+    ...(v.stockTransfer?.lines ?? []).map((l) => l.itemId),
+    ...(v.production
+      ? [v.production.itemId, ...v.production.components.map((c) => c.itemId)]
+      : []),
+  ];
+}
+
+/** Lots a voucher's transfer or production takes stock from. */
+export function stockJournalLots(v: Voucher): string[] {
+  return [
+    ...(v.stockTransfer?.lines ?? []).map((l) => l.lotId),
+    ...(v.production?.components ?? []).map((c) => c.lotId),
+  ];
+}
 
 /** How much of a lot is in one godown. */
 export function lotQtyIn(lot: Pick<StockLot, "qty" | "godowns">, key: string) {
@@ -351,14 +375,51 @@ export function stockLots(
   for (const v of rows) {
     const transfer = v.stockTransfer;
     if (transfer) {
-      const from = godownKey(transfer.fromGodownId);
-      const to = godownKey(transfer.toGodownId);
+      const from = transfer.fromJobWorkerId
+        ? jobWorkerKey(transfer.fromJobWorkerId)
+        : godownKey(transfer.fromGodownId);
+      const to = transfer.toJobWorkerId
+        ? jobWorkerKey(transfer.toJobWorkerId)
+        : godownKey(transfer.toGodownId);
       for (const row of transfer.lines) {
         if (row.itemId !== item.id) continue;
         const lot = lots.find((l) => l.id === row.lotId);
         if (!lot) continue;
         moveLot(lot, from, to, row.qty);
         serials.move(v, lot, from, to, row.qty, row.serials);
+      }
+      // A job work receipt can also make goods from what stays with the job worker.
+      if (!v.production) continue;
+    }
+    const production = v.production;
+    if (production) {
+      // Components leave oldest first at their frozen cost; the goods arrive as a new lot (doc 37, T40).
+      const from = production.jobWorkerId
+        ? jobWorkerKey(production.jobWorkerId)
+        : godownKey(production.godownId);
+      for (const part of production.components) {
+        if (part.itemId !== item.id) continue;
+        const lot = lots.find((l) => l.id === part.lotId);
+        if (!lot) continue;
+        adjustLot(lot, from, -part.qty, -part.stockCost);
+        serials.remove(v, [{ lot, qty: part.qty }], from);
+      }
+      if (production.itemId === item.id) {
+        const key = godownKey(production.godownId);
+        lots.push({
+          id: productionLotId(v),
+          itemId: item.id,
+          number: v.number,
+          date: v.date,
+          bookScope: production.bookScope,
+          qty: production.qty,
+          value: production.stockCost,
+          unitCost: production.qty ? production.stockCost / production.qty : 0,
+          minimumQty: production.qty,
+          ...(key !== MAIN_GODOWN
+            ? { godowns: { [key]: production.qty } }
+            : {}),
+        });
       }
       continue;
     }
@@ -485,8 +546,7 @@ export function vouchersByItem(vouchers: Voucher[]): Map<string, Voucher[]> {
     else if (list[list.length - 1] !== v) list.push(v);
   };
   for (const v of vouchers) {
-    if (v.inventoryAdjustment) add(v.inventoryAdjustment.itemId, v);
-    for (const line of v.stockTransfer?.lines ?? []) add(line.itemId, v);
+    for (const id of stockJournalItems(v)) add(id, v);
     for (const line of v.lines ?? []) add(line.itemId, v);
   }
   return byItem;

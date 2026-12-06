@@ -52,6 +52,13 @@
       ],
       "expo-document-picker",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan item barcodes onto bills and items.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Use Face ID to unlock Hisaab."

@@ -51,7 +51,8 @@ import {
 import { AddUnitSheet } from "./AddUnitSheet";
 import { useGodowns } from "@/data/godownHooks";
 import { useFeature } from "@/data/queries";
-import { godownChoices } from "@repo/core";
+import { godownChoices, nextInternalBarcode } from "@repo/core";
+import { ScanButton } from "@/components/ScanButton";
 import { useGstMode } from "@/data/gstMode";
 import { colors, space } from "@/theme";
 import { ItemInput as ItemInputSchema } from "@repo/contracts";
@@ -152,6 +153,9 @@ export function ItemForm({
   // Serial numbers (doc 37, T33).
   const serialsOn = useFeature("serials");
   const [trackSerials, setTrackSerials] = useState(!!item?.trackSerials);
+  // Barcode (doc 37, T34), only while the barcodes module is on.
+  const barcodesOn = useFeature("barcodes");
+  const [barcode, setBarcode] = useState(item?.barcode ?? "");
   const godowns = useGodowns();
   const [levels, setLevels] = useState<Record<string, string>>(
     Object.fromEntries(
@@ -220,6 +224,8 @@ export function ItemForm({
       : item?.trackSerials
         ? { trackSerials: true }
         : {}),
+    // Sent only while the module is on; otherwise the saved barcode is kept.
+    ...(barcodesOn ? { barcode: barcode.trim() } : {}),
     customFields: customValues,
   };
   const errors = checkItem(input, others, item?.id, gst.mode);
@@ -351,6 +357,36 @@ export function ItemForm({
           />
         ) : null}
       </View>
+
+      {barcodesOn ? (
+        <View
+          style={{
+            flexDirection: "row",
+            gap: space.sm,
+            alignItems: "flex-end",
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <TextField
+              label="Barcode"
+              value={barcode}
+              onChangeText={setBarcode}
+              placeholder="Scan, type, or generate"
+              autoCapitalize="none"
+              mono
+              error={err("barcode")}
+            />
+          </View>
+          <ScanButton onScan={setBarcode} />
+          <Button
+            label="Generate"
+            size="sm"
+            onPress={() =>
+              setBarcode(nextInternalBarcode(others.map((o) => o.barcode)))
+            }
+          />
+        </View>
+      ) : null}
 
       <View style={{ gap: space.sm }}>
         <Txt variant="label" tone="charcoal">

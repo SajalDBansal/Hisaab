@@ -34,7 +34,13 @@ import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
 import { ChequeLayout } from "./ledgers";
 import { TaxSection as TaxSectionSchema } from "./settings";
-import { InventoryAdjustment, StockTransfer } from "./inventory";
+import {
+  BomComponent,
+  InventoryAdjustment,
+  JobWork,
+  Production,
+  StockTransfer,
+} from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
 import { DeductionHead, PayHead, PayrollLine, PayrollPayment } from "./payroll";
@@ -224,6 +230,8 @@ export const BackupRows = {
     godownLevels: z.record(Text, Quantity).nullable().optional(),
     // Serial numbers (doc 37, T33); older files have none.
     trackSerials: z.boolean().default(false),
+    // Barcode (doc 37, T34); older version 5 files have none.
+    barcode: Text.nullable().optional(),
   }),
   // Payroll (doc 37, T48): employees and monthly runs.
   employees: z.strictObject({
@@ -266,6 +274,16 @@ export const BackupRows = {
     ...stamps,
     name: Text,
     address: Text.nullable(),
+    active: z.boolean(),
+  }),
+  // Bills of materials (doc 37, T40).
+  boms: z.strictObject({
+    ...row,
+    ...stamps,
+    itemId: Id,
+    outputQty: Quantity,
+    components: z.array(BomComponent.strict()),
+    note: Text.nullable(),
     active: z.boolean(),
   }),
   units: z.strictObject({
@@ -370,6 +388,10 @@ export const BackupRows = {
     salespersonId: Id.nullable().optional(),
     // Stock transfers between godowns (doc 37, T32); older files have none.
     stockTransfer: StockTransfer.strict().nullable().optional(),
+    // Production (doc 37, T40); older files have none.
+    production: Production.strict().nullable().optional(),
+    // Job work (doc 37, T41); older files have none.
+    jobWork: JobWork.strict().nullable().optional(),
   }),
   voucherLines: z.strictObject({
     ...entry,
@@ -707,6 +729,8 @@ export const FirmExportData = z.strictObject({
   // Optional: version 5 files made before payroll have none (doc 37, T48).
   employees: rows(BackupRows.employees).optional(),
   payrollRuns: rows(BackupRows.payrollRuns).optional(),
+  // Optional: version 5 files made before manufacturing have none (doc 37, T40).
+  boms: rows(BackupRows.boms).optional(),
 });
 export type FirmExportData = z.infer<typeof FirmExportData>;
 

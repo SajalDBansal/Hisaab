@@ -19,6 +19,7 @@ import {
   MAIN_GODOWN,
   MAIN_GODOWN_NAME,
   godownKey,
+  isJobWorkerKey,
   lotQtyIn,
   stockLotsFor,
 } from "./stockLots";
@@ -162,6 +163,8 @@ export function godownStock(
     const by = new Map<string, { qty: number; value: number }>();
     for (const lot of lots[index])
       for (const share of lotShares(lot)) {
+        // Stock with job workers (doc 37, T41) has its own report.
+        if (isJobWorkerKey(share.key)) continue;
         const row = by.get(share.key) ?? { qty: 0, value: 0 };
         row.qty = quantity(row.qty + share.qty);
         row.value += share.value;
@@ -226,7 +229,114 @@ export function featureSwitchOffBlocker(
   }
   if (featureOn(before, "serials") && !featureOn(after, "serials"))
     return serialSwitchOffBlocker(db.items);
+  // Job work (doc 37, T41): with the module off, stock with a job worker couldn't come back.
+  if (featureOn(before, "jobWork") && !featureOn(after, "jobWork")) {
+    const away = stockLotsFor(db.items.filter(tracksStock), db.vouchers)
+      .flat()
+      .find((lot) =>
+        Object.entries(lot.godowns ?? {}).some(
+          ([key, qty]) => isJobWorkerKey(key) && qty !== 0,
+        ),
+      );
+    if (away)
+      return "Some of your stock is still with a job worker. Receive it back before switching job work off.";
+  }
   return null;
+}
+
+/**
+ * Lots to move (doc 37, T32/T41): each line's quantity oldest first from
+ * `from` as stock stood on `date` (or the lot chosen), or the serials named.
+ * `place` names `from` in messages.
+ */
+export function pickTransferLines(
+  db: GodownBooks,
+  wanted: StockTransferInput["lines"],
+  date: ISODate,
+  from: string,
+  to: string,
+  place: string,
+): StockTransferLine[] {
+  if (!wanted.length) throw new Error("Add at least one item to move.");
+  const items = wanted.map((line) => {
+    const item = db.items.find((i) => i.id === line.itemId);
+    if (!item) throw new Error("Item not found.");
+    if (!tracksStock(item))
+      throw new Error(`${item.name} is a service; it holds no stock.`);
+    if (!(line.qty > 0) || !isStoredQuantity(line.qty))
+      throw new Error("Enter a quantity above 0 with at most 3 decimals.");
+    return item;
+  });
+  const unique = [...new Map(items.map((i) => [i.id, i])).values()];
+  const pool = stockLotsFor(unique, db.vouchers, date).flat();
+  const lines: StockTransferLine[] = [];
+  wanted.forEach((line, index) => {
+    const item = items[index];
+    // Serial-tracked goods move by serial number (doc 37, T33).
+    const serials = cleanSerials(line.serials);
+    if (serials.length && !needsSerials(db, item))
+      throw new Error(`${item.name} doesn't track serial numbers.`);
+    if (needsSerials(db, item) && serials.length !== line.qty)
+      throw new Error(
+        `List ${line.qty} serial number${line.qty === 1 ? "" : "s"} of ${item.name} to move (${serials.length} given).`,
+      );
+    for (const serial of serials) {
+      const lot = pool.find(
+        (l) =>
+          l.itemId === item.id &&
+          (!line.lotId || l.id === line.lotId) &&
+          l.serials?.[serial] === from,
+      );
+      if (!lot)
+        throw new Error(`Serial ${serial} is not in ${place} on this date.`);
+      const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
+      godowns[from] = quantity((godowns[from] ?? 0) - 1);
+      godowns[to] = quantity((godowns[to] ?? 0) + 1);
+      lot.godowns = godowns;
+      lot.serials![serial] = to;
+      const same = lines.find(
+        (l) => l.itemId === item.id && l.lotId === lot.id,
+      );
+      if (same) {
+        same.qty = quantity(same.qty + 1);
+        same.serials = [...(same.serials ?? []), serial];
+      } else
+        lines.push({
+          itemId: item.id,
+          lotId: lot.id,
+          qty: 1,
+          serials: [serial],
+        });
+    }
+    if (serials.length) return;
+    const lots = pool.filter(
+      (lot) =>
+        lot.itemId === item.id &&
+        (!line.lotId || lot.id === line.lotId) &&
+        lotQtyIn(lot, from) > 0,
+    );
+    const available = quantity(lots.reduce((s, l) => s + lotQtyIn(l, from), 0));
+    if (line.qty > available)
+      throw new Error(
+        `Only ${available} ${item.unit} of ${item.name} ${line.lotId ? "in this batch are" : "are"} in ${place} on this date.`,
+      );
+    let left = line.qty;
+    for (const lot of lots) {
+      if (left <= 0) break;
+      const qty = quantity(Math.min(left, lotQtyIn(lot, from)));
+      const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
+      godowns[from] = quantity((godowns[from] ?? 0) - qty);
+      godowns[to] = quantity((godowns[to] ?? 0) + qty);
+      lot.godowns = godowns;
+      const same = lines.find(
+        (l) => l.itemId === item.id && l.lotId === lot.id,
+      );
+      if (same) same.qty = quantity(same.qty + qty);
+      else lines.push({ itemId: item.id, lotId: lot.id, qty });
+      left = quantity(left - qty);
+    }
+  });
+  return lines;
 }
 
 export interface StockTransferInput {
@@ -259,87 +369,14 @@ export function prepareStockTransfer(
     if (key === to && !godown.active)
       throw new Error(`${godown.name} is switched off. Pick another godown.`);
   }
-  if (!input.lines.length) throw new Error("Add at least one item to move.");
-  const items = input.lines.map((line) => {
-    const item = db.items.find((i) => i.id === line.itemId);
-    if (!item) throw new Error("Item not found.");
-    if (!tracksStock(item))
-      throw new Error(`${item.name} is a service; it holds no stock.`);
-    if (!(line.qty > 0) || !isStoredQuantity(line.qty))
-      throw new Error("Enter a quantity above 0 with at most 3 decimals.");
-    return item;
-  });
-  const unique = [...new Map(items.map((i) => [i.id, i])).values()];
-  const pool = stockLotsFor(unique, db.vouchers, input.date).flat();
-  const lines: StockTransferLine[] = [];
-  input.lines.forEach((line, index) => {
-    const item = items[index];
-    // Serial-tracked goods move by serial number (doc 37, T33).
-    const serials = cleanSerials(line.serials);
-    if (serials.length && !needsSerials(db, item))
-      throw new Error(`${item.name} doesn't track serial numbers.`);
-    if (needsSerials(db, item) && serials.length !== line.qty)
-      throw new Error(
-        `List ${line.qty} serial number${line.qty === 1 ? "" : "s"} of ${item.name} to move (${serials.length} given).`,
-      );
-    for (const serial of serials) {
-      const lot = pool.find(
-        (l) =>
-          l.itemId === item.id &&
-          (!line.lotId || l.id === line.lotId) &&
-          l.serials?.[serial] === from,
-      );
-      if (!lot)
-        throw new Error(
-          `Serial ${serial} is not in ${godownName(db.godowns, from)} on this date.`,
-        );
-      const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
-      godowns[from] = quantity((godowns[from] ?? 0) - 1);
-      godowns[to] = quantity((godowns[to] ?? 0) + 1);
-      lot.godowns = godowns;
-      lot.serials![serial] = to;
-      const same = lines.find(
-        (l) => l.itemId === item.id && l.lotId === lot.id,
-      );
-      if (same) {
-        same.qty = quantity(same.qty + 1);
-        same.serials = [...(same.serials ?? []), serial];
-      } else
-        lines.push({
-          itemId: item.id,
-          lotId: lot.id,
-          qty: 1,
-          serials: [serial],
-        });
-    }
-    if (serials.length) return;
-    const lots = pool.filter(
-      (lot) =>
-        lot.itemId === item.id &&
-        (!line.lotId || lot.id === line.lotId) &&
-        lotQtyIn(lot, from) > 0,
-    );
-    const available = quantity(lots.reduce((s, l) => s + lotQtyIn(l, from), 0));
-    if (line.qty > available)
-      throw new Error(
-        `Only ${available} ${item.unit} of ${item.name} ${line.lotId ? "in this batch are" : "are"} in ${godownName(db.godowns, from)} on this date.`,
-      );
-    let left = line.qty;
-    for (const lot of lots) {
-      if (left <= 0) break;
-      const qty = quantity(Math.min(left, lotQtyIn(lot, from)));
-      const godowns = lot.godowns ?? { [MAIN_GODOWN]: lot.qty };
-      godowns[from] = quantity((godowns[from] ?? 0) - qty);
-      godowns[to] = quantity((godowns[to] ?? 0) + qty);
-      lot.godowns = godowns;
-      const same = lines.find(
-        (l) => l.itemId === item.id && l.lotId === lot.id,
-      );
-      if (same) same.qty = quantity(same.qty + qty);
-      else lines.push({ itemId: item.id, lotId: lot.id, qty });
-      left = quantity(left - qty);
-    }
-  });
+  const lines = pickTransferLines(
+    db,
+    input.lines,
+    input.date,
+    from,
+    to,
+    godownName(db.godowns, from),
+  );
   const reason = input.reason?.trim().slice(0, 300);
   return {
     ...(from !== MAIN_GODOWN ? { fromGodownId: from } : {}),
@@ -368,7 +405,7 @@ export function stockTransferRows(
   godowns: Godown[] | undefined,
 ): StockTransferRow[] {
   return vouchers
-    .filter((v) => v.stockTransfer && v.status === "posted")
+    .filter((v) => v.stockTransfer && !v.jobWork && v.status === "posted")
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),

@@ -127,6 +127,7 @@ export function variantItem(
     openingLots: _lots,
     batch: _batch,
     customFields: _custom,
+    barcode: _barcode,
     ...rest
   } = parent;
   return {

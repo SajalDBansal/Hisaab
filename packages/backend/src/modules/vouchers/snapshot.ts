@@ -5,6 +5,7 @@ import {
 } from "../../lib/business-profile";
 import {
   counterKeyOf,
+  stockJournalItems,
   type MockDb,
   type Voucher,
   type VoucherType,
@@ -20,7 +21,7 @@ import { loadSalespersons } from "../catalog/catalog.repo";
 import { itemExtras } from "../items/itemExtras";
 import { loadSalesControls } from "../salesControls/salesControls.repo";
 import { loadFirmFeatures } from "../features/features.repo";
-import { loadGodowns } from "../godowns/godowns.repo";
+import { loadBoms, loadGodowns } from "../godowns/godowns.repo";
 import { importedOpeningBillId } from "@repo/core/src/accounting/openingImport";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -151,6 +152,8 @@ export async function hydrateVouchers(
       snapshot: undef(r.snapshot),
       inventoryAdjustment: undef(r.inventoryAdjustment),
       stockTransfer: undef(r.stockTransfer),
+      production: undef(r.production),
+      jobWork: undef(r.jobWork),
       delivery: undef(r.delivery),
       commission: undef(r.commission),
       customFields: undef(r.customFields),
@@ -310,9 +313,9 @@ export async function loadBooks(
   const partyIds = new Set(wantedParties);
   const itemIds = new Set(scope.items ?? []);
   for (const v of loaded) {
-    if (v.inventoryAdjustment) itemIds.add(v.inventoryAdjustment.itemId);
-    for (const l of v.stockTransfer?.lines ?? []) itemIds.add(l.itemId);
+    for (const id of stockJournalItems(v)) itemIds.add(id);
     if (v.partyId) partyIds.add(v.partyId);
+    if (v.jobWork) partyIds.add(v.jobWork.partyId);
     for (const l of v.lines ?? []) itemIds.add(l.itemId);
   }
   const partyRows = partyIds.size
@@ -440,6 +443,7 @@ export async function loadBooks(
     salesControls: await loadSalesControls(db, firmId),
     // Godowns and the optional modules (doc 37, T32/T33).
     godowns: await loadGodowns(db, firmId),
+    boms: await loadBoms(db, firmId),
     firmFeatures: await loadFirmFeatures(db, firmId),
     invoiceSettings: {
       template: settings.template,

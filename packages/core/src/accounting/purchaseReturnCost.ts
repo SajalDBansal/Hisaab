@@ -2,7 +2,7 @@ import type { InvoiceLine, Item, Voucher } from "../types";
 import { challanHoldsStock } from "./challans";
 import { bookScopeOf } from "./bookScope";
 import { baseQty, tracksStock } from "./stockInputs";
-import { godownKey, lotQtyIn, stockLots } from "./stockLots";
+import { godownKey, lotQtyIn, stockJournalLots, stockLots } from "./stockLots";
 
 function laterThan(voucher: Voucher, note: Voucher) {
   return (
@@ -12,10 +12,8 @@ function laterThan(voucher: Voucher, note: Voucher) {
 }
 
 function movesLot(voucher: Voucher, line: InvoiceLine) {
-  if (voucher.stockTransfer)
-    return voucher.stockTransfer.lines.some(
-      (row) => row.lotId === line.stockLotId,
-    );
+  if (voucher.stockTransfer || voucher.production)
+    return stockJournalLots(voucher).includes(line.stockLotId ?? "");
   if (voucher.inventoryAdjustment)
     return voucher.inventoryAdjustment.lotId === line.stockLotId;
   if (

@@ -80,6 +80,7 @@ export const backupTables = {
   godowns: schema.godowns,
   employees: schema.employees,
   payrollRuns: schema.payrollRuns,
+  boms: schema.boms,
 } satisfies Record<TableName, unknown>;
 const tables = backupTables;
 

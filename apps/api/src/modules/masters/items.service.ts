@@ -16,7 +16,7 @@ import {
 } from "@repo/core";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
 import { loadFirmFeatures } from "@repo/backend/modules/features/features.repo";
-import { trackSerialsBlocker } from "@repo/core";
+import { itemBarcode, trackSerialsBlocker } from "@repo/core";
 import { loadCustomFieldDefs } from "@repo/backend/modules/customFields/customFields.repo";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
@@ -144,6 +144,18 @@ async function validated(
   current?: ItemRecord,
 ) {
   const item = cleanItem(input);
+  // Barcodes (doc 37, T34): not sent keeps the stored one; a new one needs the module on.
+  try {
+    item.barcode = itemBarcode(
+      (await loadFirmFeatures(db, firmId)).features,
+      { barcode: current?.barcode },
+      item,
+    );
+  } catch (err) {
+    if ((err as Error).name === "FeatureOffError")
+      throw new AppError("FEATURE_OFF", (err as Error).message, 409);
+    throw invalidFields({ barcode: (err as Error).message }) ?? err;
+  }
   const [profile] = await db
     .select({ gstRegistration: schema.firmProfile.gstRegistration })
     .from(schema.firmProfile)

@@ -88,6 +88,8 @@ export const demoServices = {
   serialService: demo.serialService,
   // Payroll (doc 37, T48), on the in-memory books.
   payrollService: demo.payrollService,
+  manufacturingService: demo.manufacturingService,
+  jobWorkService: demo.jobWorkService,
   printService: demo.printService,
   searchService: demo.searchService,
   notificationService: {

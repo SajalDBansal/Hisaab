@@ -110,6 +110,24 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
         icon: "hash",
         href: "/inventory/serials",
       },
+      {
+        title: "Manufacturing",
+        note: "Bills of materials, cost sheets, production register",
+        icon: "tool",
+        href: "/inventory/manufacturing",
+      },
+      {
+        title: "Job work",
+        note: "Stock with job workers, orders outstanding",
+        icon: "truck",
+        href: "/inventory/job-work",
+      },
+      {
+        title: "Barcode labels",
+        note: "Print item barcodes on A4 label sheets",
+        icon: "printer",
+        href: "/inventory/labels",
+      },
     ],
   },
   {
@@ -147,6 +165,9 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
 export default function ReportsScreen() {
   const gst = useGstMode();
   const godowns = useFeature("godowns");
+  const manufacturing = useFeature("manufacturing");
+  const jobWork = useFeature("jobWork");
+  const barcodes = useFeature("barcodes");
   const serials = useFeature("serials");
   return (
     <Screen
@@ -176,6 +197,11 @@ export default function ReportsScreen() {
             .filter((r) => r.href !== "/gst" || gst.on)
             .filter((r) => r.href !== "/inventory/godowns" || godowns)
             .filter((r) => r.href !== "/inventory/serials" || serials)
+            .filter(
+              (r) => r.href !== "/inventory/manufacturing" || manufacturing,
+            )
+            .filter((r) => r.href !== "/inventory/job-work" || jobWork)
+            .filter((r) => r.href !== "/inventory/labels" || barcodes)
             .map((r, i, list) =>
               r.href === "cash-book" ? (
                 <CashBookLink key={r.title} last={i === list.length - 1} />

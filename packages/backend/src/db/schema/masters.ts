@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { ChequeLayout, OpeningStockLot } from "@repo/core";
-import type { CustomFieldValues } from "@repo/core";
+import type { BomComponent, CustomFieldValues } from "@repo/core";
 import {
   boolean,
   bigint,
@@ -139,9 +139,14 @@ export const items = pgTable(
     godownLevels: jsonb("godown_levels").$type<Record<string, number>>(),
     // Each unit has a serial / IMEI number (doc 37, T33).
     trackSerials: boolean("track_serials").notNull().default(false),
+    // Barcode printed on labels and scanned on bills (doc 37, T34).
+    barcode: text("barcode"),
     ...stamps,
   },
   (t) => [
+    uniqueIndex("items_firm_barcode_idx")
+      .on(t.firmId, t.barcode)
+      .where(sql`${t.barcode} is not null and ${t.deletedAt} is null`),
     uniqueIndex("items_firm_name_idx")
       .on(t.firmId, sql`lower(${t.name})`)
       .where(sql`${t.deletedAt} is null`),
@@ -158,6 +163,26 @@ export const items = pgTable(
       sql`${t.purchasePrice} >= 0 and ${t.salePrice} >= 0 and ${t.mrp} >= 0`,
     ),
   ],
+);
+
+/** Bills of materials (doc 37, T40): one per finished item. */
+export const boms = pgTable(
+  "boms",
+  {
+    id: primaryId(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "restrict" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "restrict" }),
+    outputQty: quantity("output_qty").notNull(),
+    components: jsonb("components").$type<BomComponent[]>().notNull(),
+    note: text("note"),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("boms_firm_item_idx").on(t.firmId, t.itemId)],
 );
 
 /** Units of measure a firm uses (Nos, Kg ...). Items store the unit name. */

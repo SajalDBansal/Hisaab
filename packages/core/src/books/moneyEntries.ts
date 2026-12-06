@@ -11,7 +11,17 @@ import {
   prepareStockTransfer,
   type StockTransferInput,
 } from "../accounting/godowns";
-import { assertLotsAvailable } from "../accounting/stockLots";
+import { assertLotsAvailable, stockJournalLots } from "../accounting/stockLots";
+import {
+  prepareJobWorkMove,
+  prepareJobWorkOrder,
+  type JobWorkMoveInput,
+  type JobWorkOrderInput,
+} from "../accounting/jobWork";
+import {
+  prepareProduction,
+  type ProductionInput,
+} from "../accounting/manufacturing";
 import { assertSerials } from "../accounting/serials";
 import type {
   InventoryAdjustment,
@@ -212,6 +222,107 @@ export function createStockTransfer(
     options,
   );
   voucher.stockTransfer = transfer;
+  return voucher;
+}
+
+/**
+ * A production entry (doc 37, T40): a journal with no postings that consumes
+ * components oldest first and makes a finished lot at their cost. A job
+ * worker's id (doc 37, T41) takes the components from the stock with them.
+ */
+export function createProduction(
+  db: Db,
+  input: ProductionInput,
+  options: CreateOptions & { jobWorkerId?: string; narration?: string } = {},
+): Voucher {
+  const production = prepareProduction(db, input, options.jobWorkerId);
+  const trial: Voucher = {
+    id: "production-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    production,
+    createdAt: new Date().toISOString(),
+  };
+  // A backdated production must leave later entries their stock.
+  assertLotsAvailable(
+    db.items,
+    [...db.vouchers, trial],
+    production.components.map((c) => c.lotId),
+  );
+  const item = db.items.find((i) => i.id === production.itemId);
+  const voucher = recordJournal(
+    db,
+    {
+      date: input.date,
+      narration:
+        options.narration ??
+        production.note ??
+        `Production of ${production.qty} ${item?.unit ?? ""} ${item?.name ?? ""}`
+          .replace(/s+/g, " ")
+          .trim(),
+      lines: [],
+      bookScope: production.bookScope,
+    },
+    0,
+    options,
+  );
+  voucher.production = production;
+  return voucher;
+}
+
+/**
+ * A job work order or material entry (doc 37, T41): a journal with no
+ * postings carrying the job work and, on the out side, the stock it moves.
+ */
+export function createJobWork(
+  db: Db,
+  input: ({ kind: "order" } & JobWorkOrderInput) | JobWorkMoveInput,
+  options: CreateOptions = {},
+): Voucher {
+  const prepared =
+    input.kind === "order"
+      ? prepareJobWorkOrder(db, input)
+      : prepareJobWorkMove(db, input);
+  const trial: Voucher = {
+    id: "job-work-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    ...(prepared.stockTransfer
+      ? { stockTransfer: prepared.stockTransfer }
+      : {}),
+    ...(prepared.production ? { production: prepared.production } : {}),
+    createdAt: new Date().toISOString(),
+  };
+  // Backdated material entries must leave later entries their stock.
+  assertLotsAvailable(
+    db.items,
+    [...db.vouchers, trial],
+    stockJournalLots(trial),
+  );
+  if (prepared.stockTransfer)
+    assertSerials(db.items, [...db.vouchers, trial], trial);
+  const voucher = recordJournal(
+    db,
+    {
+      date: input.date,
+      narration: prepared.narration,
+      lines: [],
+      ...(prepared.production
+        ? { bookScope: prepared.production.bookScope }
+        : {}),
+    },
+    0,
+    options,
+  );
+  voucher.jobWork = prepared.jobWork;
+  if (prepared.stockTransfer) voucher.stockTransfer = prepared.stockTransfer;
+  if (prepared.production) voucher.production = prepared.production;
   return voucher;
 }
 

@@ -93,6 +93,8 @@ export const ItemInput = z
     customFields: CustomFieldValues.optional(),
     // Each unit has a serial / IMEI number (doc 37, T33).
     trackSerials: z.boolean().optional(),
+    // Barcode (doc 37, T34); "" clears it, missing keeps the stored one.
+    barcode: z.string().trim().max(48).optional(),
     // Minimum stock per godown (doc 37, T32), by godown id or "main".
     godownLevels: z
       .record(z.string().min(1).max(64), Quantity.min(0, "Can't be negative."))
