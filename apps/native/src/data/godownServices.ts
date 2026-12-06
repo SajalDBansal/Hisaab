@@ -4,6 +4,8 @@ import {
   Bom,
   BomCostSheet,
   ProductionRow,
+  JobWorkOrderRow,
+  JobWorkStockRow,
   Godown,
   GodownStockRow,
   StockTransferRow,
@@ -11,6 +13,7 @@ import {
 } from "@repo/contracts/src/inventory";
 import type {
   godownService,
+  jobWorkService,
   manufacturingService,
   serialService,
 } from "@repo/core";
@@ -72,5 +75,19 @@ export function manufacturingServices(
       request("/inventory/productions", z.array(ProductionRow)),
     produce: (input) =>
       request("/inventory/productions", Voucher, { body: input }),
+  };
+}
+
+/** Job work (doc 37, T41) against the API; same shapes as the demo. */
+export function jobWorkServices(client: Client): typeof jobWorkService {
+  const { request } = client;
+  return {
+    orders: () =>
+      request("/inventory/job-work/orders", z.array(JobWorkOrderRow)),
+    stock: () => request("/inventory/job-work/stock", z.array(JobWorkStockRow)),
+    order: (input) =>
+      request("/inventory/job-work/orders", Voucher, { body: input }),
+    move: (input) =>
+      request("/inventory/job-work/moves", Voucher, { body: input }),
   };
 }

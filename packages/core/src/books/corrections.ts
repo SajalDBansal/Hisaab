@@ -26,6 +26,7 @@ import {
 } from "../accounting/stockLots";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
 import { productionCancelBlocker } from "../accounting/manufacturing";
+import { jobWorkCancelBlocker } from "../accounting/jobWork";
 import { checkLineGodowns, godownsOn } from "../accounting/godowns";
 import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { mixesNonGst, NON_GST_MIX_MESSAGE } from "../accounting/taxType";
@@ -142,6 +143,8 @@ export function cancelBlocker(db: Db, v: Voucher): string | null {
     }
   }
   // A production (doc 37, T40) can go only while the goods it made are unused.
+  const ordered = jobWorkCancelBlocker(db.vouchers, v);
+  if (ordered) return ordered;
   const madeUsed = productionCancelBlocker(db.items, db.vouchers, v);
   if (madeUsed) return madeUsed;
   const adjustmentProblem = inventoryHistoryBlocker(db, v);

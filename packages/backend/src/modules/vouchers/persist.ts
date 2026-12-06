@@ -67,6 +67,7 @@ function headerColumns(v: Voucher, ids: ReturnType<typeof idMapper>) {
     customFields: v.customFields ?? null,
     stockTransfer: v.stockTransfer ?? null,
     production: v.production ?? null,
+    jobWork: v.jobWork ?? null,
     inventoryAdjustment: v.inventoryAdjustment
       ? {
           ...v.inventoryAdjustment,

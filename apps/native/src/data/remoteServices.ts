@@ -28,6 +28,7 @@ import { recurringServices } from "./recurringServices";
 import { catalogServices } from "./catalogServices";
 import {
   godownServices,
+  jobWorkServices,
   manufacturingServices,
   serialServices,
 } from "./godownServices";
@@ -54,6 +55,7 @@ export function remoteServices(
     godownService: godownServices(client),
     serialService: serialServices(client),
     manufacturingService: manufacturingServices(client),
+    jobWorkService: jobWorkServices(client),
     ...masterServices(client),
     ...readServices(client),
     voucherService: voucherServices(client),

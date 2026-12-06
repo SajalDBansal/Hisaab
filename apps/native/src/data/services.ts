@@ -87,6 +87,7 @@ export const demoServices = {
   godownService: demo.godownService,
   serialService: demo.serialService,
   manufacturingService: demo.manufacturingService,
+  jobWorkService: demo.jobWorkService,
   printService: demo.printService,
   searchService: demo.searchService,
   notificationService: {

@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { CancelSheet } from "@/forms/CancelSheet";
 import { StockTransferCard } from "@/forms/StockTransferCard";
 import { ProductionCard } from "@/forms/ProductionCard";
+import { JobWorkCard, jobWorkTitle } from "@/forms/JobWorkCard";
 import { useGodowns } from "@/data/godownHooks";
 import { godownName } from "@repo/core";
 import { VoucherAttachments } from "@/documents/VoucherAttachments";
@@ -352,6 +353,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           !v.settlementKind &&
           !v.stockTransfer &&
           !v.production &&
+          !v.jobWork &&
           !v.inventoryAdjustment ? (
             <Button
               label="Repeat"
@@ -427,15 +429,17 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           </Txt>
         ) : (
           <Txt variant="heading">
-            {v.production
-              ? "Production"
-              : v.stockTransfer
-                ? "Stock transfer"
-                : v.type === "journal"
-                  ? "Journal entry"
-                  : v.type === "contra"
-                    ? "Money moved between accounts"
-                    : (v.expenseHead ?? "Expense")}
+            {v.jobWork
+              ? jobWorkTitle(v.jobWork)
+              : v.production
+                ? "Production"
+                : v.stockTransfer
+                  ? "Stock transfer"
+                  : v.type === "journal"
+                    ? "Journal entry"
+                    : v.type === "contra"
+                      ? "Money moved between accounts"
+                      : (v.expenseHead ?? "Expense")}
           </Txt>
         )}
         {v.supplierInvoiceNo ? (
@@ -626,7 +630,9 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           ) : null}
         </>
       ) : v.type === "journal" ? (
-        v.production ? (
+        v.jobWork ? (
+          <JobWorkCard v={v} />
+        ) : v.production ? (
           <ProductionCard production={v.production} />
         ) : v.stockTransfer ? (
           <StockTransferCard transfer={v.stockTransfer} />
@@ -697,7 +703,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         entity="voucher"
         values={v.customFields}
       />
-      {v.narration && !v.stockTransfer && !v.production ? (
+      {v.narration && !v.stockTransfer && !v.production && !v.jobWork ? (
         <Txt variant="small" tone="charcoal">
           {v.narration}
         </Txt>

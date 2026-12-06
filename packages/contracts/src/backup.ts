@@ -37,6 +37,7 @@ import { TaxSection as TaxSectionSchema } from "./settings";
 import {
   BomComponent,
   InventoryAdjustment,
+  JobWork,
   Production,
   StockTransfer,
 } from "./inventory";
@@ -351,6 +352,8 @@ export const BackupRows = {
     stockTransfer: StockTransfer.strict().nullable().optional(),
     // Production (doc 37, T40); older files have none.
     production: Production.strict().nullable().optional(),
+    // Job work (doc 37, T41); older files have none.
+    jobWork: JobWork.strict().nullable().optional(),
   }),
   voucherLines: z.strictObject({
     ...entry,

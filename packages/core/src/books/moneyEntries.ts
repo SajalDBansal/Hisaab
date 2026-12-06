@@ -11,7 +11,13 @@ import {
   prepareStockTransfer,
   type StockTransferInput,
 } from "../accounting/godowns";
-import { assertLotsAvailable } from "../accounting/stockLots";
+import { assertLotsAvailable, stockJournalLots } from "../accounting/stockLots";
+import {
+  prepareJobWorkMove,
+  prepareJobWorkOrder,
+  type JobWorkMoveInput,
+  type JobWorkOrderInput,
+} from "../accounting/jobWork";
 import {
   prepareProduction,
   type ProductionInput,
@@ -264,6 +270,59 @@ export function createProduction(
     options,
   );
   voucher.production = production;
+  return voucher;
+}
+
+/**
+ * A job work order or material entry (doc 37, T41): a journal with no
+ * postings carrying the job work and, on the out side, the stock it moves.
+ */
+export function createJobWork(
+  db: Db,
+  input: ({ kind: "order" } & JobWorkOrderInput) | JobWorkMoveInput,
+  options: CreateOptions = {},
+): Voucher {
+  const prepared =
+    input.kind === "order"
+      ? prepareJobWorkOrder(db, input)
+      : prepareJobWorkMove(db, input);
+  const trial: Voucher = {
+    id: "job-work-check",
+    type: "journal",
+    number: "",
+    date: input.date,
+    status: "posted",
+    amount: 0,
+    ...(prepared.stockTransfer
+      ? { stockTransfer: prepared.stockTransfer }
+      : {}),
+    ...(prepared.production ? { production: prepared.production } : {}),
+    createdAt: new Date().toISOString(),
+  };
+  // Backdated material entries must leave later entries their stock.
+  assertLotsAvailable(
+    db.items,
+    [...db.vouchers, trial],
+    stockJournalLots(trial),
+  );
+  if (prepared.stockTransfer)
+    assertSerials(db.items, [...db.vouchers, trial], trial);
+  const voucher = recordJournal(
+    db,
+    {
+      date: input.date,
+      narration: prepared.narration,
+      lines: [],
+      ...(prepared.production
+        ? { bookScope: prepared.production.bookScope }
+        : {}),
+    },
+    0,
+    options,
+  );
+  voucher.jobWork = prepared.jobWork;
+  if (prepared.stockTransfer) voucher.stockTransfer = prepared.stockTransfer;
+  if (prepared.production) voucher.production = prepared.production;
   return voucher;
 }
 

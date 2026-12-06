@@ -1,5 +1,10 @@
 /** Manufacturing (doc 37, T40); only used while the module is on. */
-import type { BomInput, ProductionInput } from "@repo/core";
+import type {
+  BomInput,
+  JobWorkMoveInput,
+  JobWorkOrderInput,
+  ProductionInput,
+} from "@repo/core";
 import {
   useServiceQuery as useQuery,
   useServiceMutation as useMutation,
@@ -50,6 +55,39 @@ export function useProduce() {
   return useMutation({
     mutationFn: (services, input: ProductionInput) =>
       services.manufacturingService.produce(input),
+    onSuccess: refreshAll,
+  });
+}
+
+/** Job work (doc 37, T41). */
+export function useJobWorkOrders() {
+  const on = useFeature("jobWork");
+  return useQuery({
+    queryKey: ["job-work-orders"],
+    queryFn: (services) => services.jobWorkService.orders(),
+    enabled: on,
+  });
+}
+
+export function useJobWorkStock() {
+  const on = useFeature("jobWork");
+  return useQuery({
+    queryKey: ["job-work-stock"],
+    queryFn: (services) => services.jobWorkService.stock(),
+    enabled: on,
+  });
+}
+
+export function useJobWorkEntry() {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (
+      services,
+      input: ({ kind: "order" } & JobWorkOrderInput) | JobWorkMoveInput,
+    ) =>
+      input.kind === "order"
+        ? services.jobWorkService.order(input)
+        : services.jobWorkService.move(input),
     onSuccess: refreshAll,
   });
 }

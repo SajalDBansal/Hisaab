@@ -7,6 +7,7 @@ import type {
   ReturnAmounts,
   StockTransfer,
   Production,
+  JobWork,
   VoucherSnapshot,
 } from "@repo/core";
 import {
@@ -117,6 +118,8 @@ export const vouchers = pgTable(
     stockTransfer: jsonb("stock_transfer").$type<StockTransfer>(),
     // Production (doc 37, T40): components into a finished lot, no postings.
     production: jsonb("production").$type<Production>(),
+    // Job work orders and material entries (doc 37, T41); no postings.
+    jobWork: jsonb("job_work").$type<JobWork>(),
     delivery: jsonb("delivery").$type<DeliverySnapshot>(),
     commission: jsonb("commission").$type<CommissionSnapshot>(),
     // Custom field values by field key (doc 37, T07); null when none.

@@ -314,8 +314,34 @@ export interface StockTransfer {
   /** Missing = the main godown. */
   fromGodownId?: ID;
   toGodownId?: ID;
+  /** Job work (doc 37, T41): stock goes to, or comes back from, this job worker. */
+  fromJobWorkerId?: ID;
+  toJobWorkerId?: ID;
   lines: StockTransferLine[];
   reason?: string;
+}
+
+/** An item and quantity (base unit) on a job work entry (doc 37, T41). */
+export interface JobWorkLine {
+  itemId: ID;
+  qty: number;
+}
+
+/**
+ * Job work (doc 37, T41): an order, or material sent / received. Out = you
+ * send material to a job worker (the stock moves with the entry's transfer
+ * and production); in = a principal's material, kept as quantities only.
+ */
+export interface JobWork {
+  kind: "order" | "send" | "receive";
+  side: "out" | "in";
+  partyId: ID;
+  orderId?: ID;
+  lines: JobWorkLine[];
+  /** Orders: goods expected back (out) or to deliver (in); receives: goods made. */
+  output?: JobWorkLine[];
+  dueDate?: ISODate;
+  note?: string;
 }
 
 /** One component of a bill of materials (doc 37, T40), per the BOM's output quantity. */
@@ -597,6 +623,8 @@ export interface Voucher {
   stockTransfer?: StockTransfer;
   /** Production (doc 37, T40): components into a finished lot, no postings. */
   production?: Production;
+  /** Job work orders and material entries (doc 37, T41); no postings. */
+  jobWork?: JobWork;
   delivery?: DeliverySnapshot;
   commission?: CommissionSnapshot;
   fulfillmentManaged?: boolean;

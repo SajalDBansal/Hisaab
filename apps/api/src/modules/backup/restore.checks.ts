@@ -366,7 +366,7 @@ function checkPostings(data: FirmExportData, vouchers: CoreVoucher[]) {
         lines.length === 0;
       // Stock transfers between godowns (doc 37, T32) post nothing.
       const transferOnly =
-        !!(voucher.stockTransfer || voucher.production) &&
+        !!(voucher.stockTransfer || voucher.production || voucher.jobWork) &&
         !voucher.inventoryAdjustment &&
         !voucher.lines?.length &&
         voucher.amount === 0 &&

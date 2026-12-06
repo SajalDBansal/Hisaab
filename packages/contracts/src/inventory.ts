@@ -102,6 +102,9 @@ export const StockTransferLine = z.object({
 export const StockTransfer = z.object({
   fromGodownId: Id.optional(),
   toGodownId: Id.optional(),
+  // Job work (doc 37, T41): to or from a job worker.
+  fromJobWorkerId: Id.optional(),
+  toJobWorkerId: Id.optional(),
   lines: z.array(StockTransferLine).min(1),
   reason: z.string().max(300).optional(),
 });
@@ -276,3 +279,90 @@ export const ProductionRow = z.object({
 export type Bom = z.infer<typeof Bom>;
 export type BomInput = z.infer<typeof BomInput>;
 export type ProductionInput = z.infer<typeof ProductionInput>;
+
+// ---------------------------------------------------------------------------
+// Job work (doc 37, T41): inventory only, no postings
+// ---------------------------------------------------------------------------
+
+export const JobWorkLine = z.object({
+  itemId: Id,
+  qty: Quantity.positive("Enter a quantity."),
+});
+const JobWorkLines = z.array(JobWorkLine).max(100);
+export const JobWork = z.object({
+  kind: z.enum(["order", "send", "receive"]),
+  side: z.enum(["out", "in"]),
+  partyId: Id,
+  orderId: Id.optional(),
+  lines: JobWorkLines,
+  output: JobWorkLines.optional(),
+  dueDate: IsoDate.optional(),
+  note: z.string().max(300).optional(),
+});
+export const JobWorkOrderInput = z.object({
+  date: IsoDate,
+  side: z.enum(["out", "in"]),
+  partyId: Id,
+  lines: JobWorkLines.min(1, "Add at least one item."),
+  output: JobWorkLines.optional(),
+  dueDate: IsoDate.optional(),
+  note: z.string().max(300).optional(),
+});
+export const JobWorkMoveInput = z.object({
+  date: IsoDate,
+  kind: z.enum(["send", "receive"]),
+  side: z.enum(["out", "in"]),
+  partyId: Id,
+  orderId: Id.optional(),
+  godownId: GodownRef,
+  lines: z
+    .array(
+      JobWorkLine.extend({
+        serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  made: z
+    .object({
+      itemId: Id,
+      qty: Quantity.positive("Enter how many were made."),
+      components: JobWorkLines.min(1, "List the material used."),
+    })
+    .optional(),
+  output: JobWorkLines.optional(),
+  note: z.string().max(300).optional(),
+});
+const OrderLine = z.object({
+  itemId: Id,
+  itemName: z.string(),
+  unit: z.string(),
+  ordered: z.number(),
+  done: z.number(),
+  pending: z.number(),
+});
+export const JobWorkOrderRow = z.object({
+  voucherId: Id,
+  number: z.string(),
+  date: IsoDate,
+  dueDate: IsoDate.optional(),
+  side: z.enum(["out", "in"]),
+  partyId: Id,
+  partyName: z.string(),
+  material: z.array(OrderLine),
+  goods: z.array(OrderLine),
+  status: z.enum(["open", "done"]),
+  overdue: z.boolean(),
+  note: z.string().optional(),
+});
+export const JobWorkStockRow = z.object({
+  side: z.enum(["out", "in"]),
+  partyId: Id,
+  partyName: z.string(),
+  itemId: Id,
+  itemName: z.string(),
+  unit: z.string(),
+  qty: z.number(),
+  // Out: your stock with the job worker at FIFO cost (0 when costs are hidden).
+  stockCost: z.number().int(),
+});

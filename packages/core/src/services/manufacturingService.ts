@@ -7,8 +7,17 @@ import {
   type ProductionInput,
   type ProductionRow,
 } from "../accounting/manufacturing";
+import {
+  jobWorkOrders,
+  jobWorkStock,
+  type JobWorkMoveInput,
+  type JobWorkOrderInput,
+  type JobWorkOrderRow,
+  type JobWorkStockRow,
+} from "../accounting/jobWork";
 import { newId } from "../books/base";
-import { createProduction } from "../books/moneyEntries";
+import { today } from "../dates";
+import { createJobWork, createProduction } from "../books/moneyEntries";
 import { FeatureOffError, featureOn } from "../features";
 import { costPayloadForRead } from "../permissions";
 import type { Bom, Voucher } from "../types";
@@ -83,3 +92,44 @@ export const manufacturingService = {
     return clone(createProduction(getDb(), input));
   },
 };
+
+/** In-app demo of job work (doc 37, T41); the API applies the same rules. */
+export const jobWorkService = {
+  /** Orders with what was done against them. Real API: GET /inventory/job-work/orders */
+  async orders(): Promise<JobWorkOrderRow[]> {
+    await delay();
+    requireJobWork();
+    const db = getDb();
+    return clone(jobWorkOrders(db.vouchers, db.items, db.parties, today()));
+  },
+
+  /** Stock with job workers and material held for principals. Real API: GET /inventory/job-work/stock */
+  async stock(): Promise<JobWorkStockRow[]> {
+    await delay();
+    requireJobWork();
+    const db = getDb();
+    return clone(
+      costPayloadForRead(
+        roleOf(),
+        jobWorkStock(db.items, db.vouchers, db.parties),
+      ),
+    );
+  },
+
+  /** Real API: POST /inventory/job-work/orders */
+  async order(input: JobWorkOrderInput): Promise<Voucher> {
+    await delay();
+    return clone(createJobWork(getDb(), { ...input, kind: "order" }));
+  },
+
+  /** Real API: POST /inventory/job-work/moves */
+  async move(input: JobWorkMoveInput): Promise<Voucher> {
+    await delay();
+    return clone(createJobWork(getDb(), input));
+  },
+};
+
+function requireJobWork() {
+  if (!featureOn(getDb().firmFeatures?.features, "jobWork"))
+    throw new FeatureOffError("jobWork");
+}

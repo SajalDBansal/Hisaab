@@ -164,7 +164,9 @@ export async function settingsRoutes(
         // Serials can't go off while items track them (doc 37, T33).
         if (
           (current.features.godowns && features.godowns === false) ||
-          (current.features.serials && features.serials === false)
+          (current.features.serials && features.serials === false) ||
+          // Job work can't go off while stock is with a job worker (doc 37, T41).
+          (current.features.jobWork && features.jobWork === false)
         ) {
           const books = await loadReportBooks(tx, req.firm.id);
           const blocked = featureSwitchOffBlocker(

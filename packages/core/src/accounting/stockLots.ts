@@ -375,8 +375,12 @@ export function stockLots(
   for (const v of rows) {
     const transfer = v.stockTransfer;
     if (transfer) {
-      const from = godownKey(transfer.fromGodownId);
-      const to = godownKey(transfer.toGodownId);
+      const from = transfer.fromJobWorkerId
+        ? jobWorkerKey(transfer.fromJobWorkerId)
+        : godownKey(transfer.fromGodownId);
+      const to = transfer.toJobWorkerId
+        ? jobWorkerKey(transfer.toJobWorkerId)
+        : godownKey(transfer.toGodownId);
       for (const row of transfer.lines) {
         if (row.itemId !== item.id) continue;
         const lot = lots.find((l) => l.id === row.lotId);
@@ -384,7 +388,8 @@ export function stockLots(
         moveLot(lot, from, to, row.qty);
         serials.move(v, lot, from, to, row.qty, row.serials);
       }
-      continue;
+      // A job work receipt can also make goods from what stays with the job worker.
+      if (!v.production) continue;
     }
     const production = v.production;
     if (production) {

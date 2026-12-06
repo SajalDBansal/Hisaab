@@ -113,6 +113,14 @@ export function remapExtendedBooks(
         movement.reversesId = ids.id(movement.reversesId);
       if (movement.godownId) movement.godownId = ids.id(movement.godownId);
     }
+    // Job work orders and entries (doc 37, T41).
+    const jw = voucher.jobWork;
+    if (jw) {
+      jw.partyId = ids.id(jw.partyId);
+      if (jw.orderId) jw.orderId = ids.id(jw.orderId);
+      for (const line of [...jw.lines, ...(jw.output ?? [])])
+        line.itemId = ids.id(line.itemId);
+    }
     // Production (doc 37, T40) and job work conversions (T41).
     const made = voucher.production;
     if (made) {
@@ -132,6 +140,10 @@ export function remapExtendedBooks(
         transfer.fromGodownId = ids.id(transfer.fromGodownId);
       if (transfer.toGodownId)
         transfer.toGodownId = ids.id(transfer.toGodownId);
+      if (transfer.fromJobWorkerId)
+        transfer.fromJobWorkerId = ids.id(transfer.fromJobWorkerId);
+      if (transfer.toJobWorkerId)
+        transfer.toJobWorkerId = ids.id(transfer.toJobWorkerId);
       for (const line of transfer.lines) {
         line.lotId = ids.lot(line.lotId, line.itemId);
         line.itemId = ids.id(line.itemId);

@@ -153,6 +153,7 @@ export async function hydrateVouchers(
       inventoryAdjustment: undef(r.inventoryAdjustment),
       stockTransfer: undef(r.stockTransfer),
       production: undef(r.production),
+      jobWork: undef(r.jobWork),
       delivery: undef(r.delivery),
       commission: undef(r.commission),
       customFields: undef(r.customFields),
@@ -314,6 +315,7 @@ export async function loadBooks(
   for (const v of loaded) {
     for (const id of stockJournalItems(v)) itemIds.add(id);
     if (v.partyId) partyIds.add(v.partyId);
+    if (v.jobWork) partyIds.add(v.jobWork.partyId);
     for (const l of v.lines ?? []) itemIds.add(l.itemId);
   }
   const partyRows = partyIds.size
