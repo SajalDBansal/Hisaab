@@ -168,3 +168,111 @@ export const SerialRow = z.object({
   ),
 });
 export type SerialRow = z.infer<typeof SerialRow>;
+
+// ---------------------------------------------------------------------------
+// Manufacturing: bills of materials and production (doc 37, T40)
+// ---------------------------------------------------------------------------
+
+export const BomComponent = z.object({
+  itemId: Id,
+  qty: Quantity.positive("Enter how many are used."),
+  // Extra used up in making, % of qty.
+  wastagePct: z.number().min(0).max(100).optional(),
+});
+export const Bom = z.object({
+  id: Id,
+  itemId: Id,
+  outputQty: z.number(),
+  components: z.array(BomComponent),
+  note: z.string().optional(),
+  active: z.boolean(),
+  version: z.number().int(),
+});
+export const BomInput = z.object({
+  itemId: Id,
+  outputQty: Quantity.positive("Enter how many the components make."),
+  components: z
+    .array(BomComponent)
+    .min(1, "Add at least one component.")
+    .max(100),
+  note: z.string().max(300).optional(),
+  active: z.boolean(),
+});
+export const BomCostSheet = z.object({
+  bomId: Id,
+  itemId: Id,
+  itemName: z.string(),
+  unit: z.string(),
+  outputQty: z.number(),
+  lines: z.array(
+    z.object({
+      itemId: Id,
+      itemName: z.string(),
+      unit: z.string(),
+      qty: z.number(),
+      wastagePct: z.number(),
+      // Costs are 0 for roles that can't see them.
+      unitCost: z.number(),
+      stockCost: z.number().int(),
+      short: z.boolean(),
+    }),
+  ),
+  stockCost: z.number().int(),
+  unitCost: z.number(),
+});
+export const ProductionComponent = z.object({
+  itemId: Id,
+  lotId: z.string().min(1).max(160),
+  qty: Quantity.positive(),
+  stockCost: Paise,
+});
+/** Components into a finished lot at their FIFO cost: a journal with no postings. */
+export const Production = z.object({
+  itemId: Id,
+  qty: Quantity.positive(),
+  stockCost: Paise,
+  bookScope: z.enum(["gst", "nongst"]),
+  godownId: Id.optional(),
+  // Job work (doc 37, T41): components were with this job worker.
+  jobWorkerId: Id.optional(),
+  bomId: Id.optional(),
+  components: z.array(ProductionComponent).min(1),
+  note: z.string().max(300).optional(),
+});
+export const ProductionInput = z.object({
+  date: IsoDate,
+  itemId: Id,
+  qty: Quantity.positive("Enter how many were made."),
+  godownId: GodownRef,
+  bomId: Id.optional(),
+  // Missing = the item's bill of materials.
+  components: z
+    .array(
+      z.object({
+        itemId: Id,
+        qty: Quantity.positive("Enter how many were used."),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
+  bookScope: z.enum(["gst", "nongst"]).optional(),
+  note: z.string().max(300).optional(),
+});
+export const ProductionRow = z.object({
+  voucherId: Id,
+  number: z.string(),
+  date: IsoDate,
+  itemId: Id,
+  itemName: z.string(),
+  unit: z.string(),
+  qty: z.number(),
+  stockCost: z.number().int(),
+  unitCost: z.number(),
+  godownName: z.string(),
+  summary: z.string(),
+  jobWorkerId: Id.optional(),
+});
+export type Bom = z.infer<typeof Bom>;
+export type BomInput = z.infer<typeof BomInput>;
+export type ProductionInput = z.infer<typeof ProductionInput>;

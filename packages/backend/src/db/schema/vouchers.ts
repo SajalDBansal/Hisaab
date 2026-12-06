@@ -6,6 +6,7 @@ import type {
   InventoryAdjustment,
   ReturnAmounts,
   StockTransfer,
+  Production,
   VoucherSnapshot,
 } from "@repo/core";
 import {
@@ -114,6 +115,8 @@ export const vouchers = pgTable(
     ).$type<InventoryAdjustment>(),
     // Stock transfers between godowns (doc 37, T32): lots moved, no postings.
     stockTransfer: jsonb("stock_transfer").$type<StockTransfer>(),
+    // Production (doc 37, T40): components into a finished lot, no postings.
+    production: jsonb("production").$type<Production>(),
     delivery: jsonb("delivery").$type<DeliverySnapshot>(),
     commission: jsonb("commission").$type<CommissionSnapshot>(),
     // Custom field values by field key (doc 37, T07); null when none.

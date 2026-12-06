@@ -1,6 +1,7 @@
 import {
   checkVoucherDate,
   postingTotals,
+  stockJournalItems,
   stockMovements,
   tracksStock,
   voucherPostings,
@@ -65,6 +66,7 @@ function headerColumns(v: Voucher, ids: ReturnType<typeof idMapper>) {
     commission: v.commission ?? null,
     customFields: v.customFields ?? null,
     stockTransfer: v.stockTransfer ?? null,
+    production: v.production ?? null,
     inventoryAdjustment: v.inventoryAdjustment
       ? {
           ...v.inventoryAdjustment,
@@ -380,7 +382,7 @@ export async function saveChanges(
     const moves = [
       ...new Set([
         ...(v.lines ?? []).map((l) => l.itemId),
-        ...(v.inventoryAdjustment ? [v.inventoryAdjustment.itemId] : []),
+        ...stockJournalItems(v),
       ]),
     ]
       // Services hold no stock (doc 37, T39).

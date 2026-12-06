@@ -59,6 +59,7 @@ export {
 } from "./services/voucherService";
 export { reportService } from "./services/reportService";
 export { godownService, serialService } from "./services/godownService";
+export { manufacturingService } from "./services/manufacturingService";
 export { accountService } from "./services/accountService";
 export { gstService } from "./services/gstService";
 export {
@@ -120,6 +121,7 @@ export {
   createJournal,
   createInventoryJournal,
   createStockTransfer,
+  createProduction,
   allocatePartyPayments,
   createNote,
   createOrder,
@@ -158,3 +160,4 @@ export * from "./dashboardLayout";
 export * from "./features";
 export * from "./accounting/godowns";
 export * from "./accounting/serials";
+export * from "./accounting/manufacturing";

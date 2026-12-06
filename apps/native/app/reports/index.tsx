@@ -110,6 +110,12 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
         icon: "hash",
         href: "/inventory/serials",
       },
+      {
+        title: "Manufacturing",
+        note: "Bills of materials, cost sheets, production register",
+        icon: "tool",
+        href: "/inventory/manufacturing",
+      },
     ],
   },
   {
@@ -147,6 +153,7 @@ const SECTIONS: { title: string; reports: Report[] }[] = [
 export default function ReportsScreen() {
   const gst = useGstMode();
   const godowns = useFeature("godowns");
+  const manufacturing = useFeature("manufacturing");
   const serials = useFeature("serials");
   return (
     <Screen
@@ -176,6 +183,9 @@ export default function ReportsScreen() {
             .filter((r) => r.href !== "/gst" || gst.on)
             .filter((r) => r.href !== "/inventory/godowns" || godowns)
             .filter((r) => r.href !== "/inventory/serials" || serials)
+            .filter(
+              (r) => r.href !== "/inventory/manufacturing" || manufacturing,
+            )
             .map((r, i, list) =>
               r.href === "cash-book" ? (
                 <CashBookLink key={r.title} last={i === list.length - 1} />

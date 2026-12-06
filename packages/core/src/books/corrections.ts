@@ -21,9 +21,11 @@ import {
   purchaseLineCost,
   purchaseLotId,
   selectStockLines,
+  stockJournalLots,
   stockLots,
 } from "../accounting/stockLots";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
+import { productionCancelBlocker } from "../accounting/manufacturing";
 import { checkLineGodowns, godownsOn } from "../accounting/godowns";
 import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { mixesNonGst, NON_GST_MIX_MESSAGE } from "../accounting/taxType";
@@ -139,6 +141,9 @@ export function cancelBlocker(db: Db, v: Voucher): string | null {
       return "Stock moved by this transfer is already used in its new godown. Move it back with another transfer instead.";
     }
   }
+  // A production (doc 37, T40) can go only while the goods it made are unused.
+  const madeUsed = productionCancelBlocker(db.items, db.vouchers, v);
+  if (madeUsed) return madeUsed;
   const adjustmentProblem = inventoryHistoryBlocker(db, v);
   if (adjustmentProblem) return adjustmentProblem;
   const stockProblem = consumedPurchaseBlocker(db, v);
@@ -217,7 +222,7 @@ export function restoreBlocker(db: Db, v: Voucher): string | null {
   const lots = (v.lines ?? []).flatMap((l) =>
     l.stockLotId ? [l.stockLotId] : [],
   );
-  for (const l of v.stockTransfer?.lines ?? []) lots.push(l.lotId);
+  lots.push(...stockJournalLots(v));
   if (v.type === "purchase")
     (v.lines ?? []).forEach((_, i) => lots.push(purchaseLotId(v, i)));
   try {

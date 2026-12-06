@@ -10,6 +10,7 @@ import type { Godown, ID, InvoiceLine, Item, Voucher } from "../types";
 import { godownName } from "./godowns";
 import {
   godownKey,
+  stockJournalItems,
   stockLotsFor,
   type SerialEvent,
   type SerialWatch,
@@ -114,8 +115,7 @@ export function checkLineSerials(
 function itemsOf(v: Voucher) {
   return new Set([
     ...(v.lines ?? []).map((l) => l.itemId),
-    ...(v.stockTransfer?.lines ?? []).map((l) => l.itemId),
-    ...(v.inventoryAdjustment ? [v.inventoryAdjustment.itemId] : []),
+    ...stockJournalItems(v),
   ]);
 }
 

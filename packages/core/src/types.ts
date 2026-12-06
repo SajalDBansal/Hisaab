@@ -318,6 +318,54 @@ export interface StockTransfer {
   reason?: string;
 }
 
+/** One component of a bill of materials (doc 37, T40), per the BOM's output quantity. */
+export interface BomComponent {
+  itemId: ID;
+  qty: number;
+  /** Extra used up in making, as a percentage of `qty` (0-100). */
+  wastagePct?: number;
+}
+
+/** A bill of materials (doc 37, T40): what `outputQty` units of a finished item use. */
+export interface Bom {
+  id: ID;
+  /** The finished item; one BOM per item. */
+  itemId: ID;
+  outputQty: number;
+  components: BomComponent[];
+  note?: string;
+  active: boolean;
+  version?: number;
+}
+
+/** Stock a production consumed from one lot, at its FIFO cost. */
+export interface ProductionComponent {
+  itemId: ID;
+  lotId: string;
+  qty: number;
+  stockCost: Paise;
+}
+
+/**
+ * A production entry (doc 37, T40): a journal with no postings that consumes
+ * components oldest first and makes a finished lot valued at their cost.
+ */
+export interface Production {
+  /** The finished item and how many units (base unit) were made. */
+  itemId: ID;
+  qty: number;
+  /** Value of the finished lot: the components' FIFO cost. */
+  stockCost: Paise;
+  bookScope: BookScope;
+  /** Where the finished goods go and, without a job worker, where components come from. */
+  godownId?: ID;
+  /** Job work (doc 37, T41): components were with this job worker and turned into the goods there. */
+  jobWorkerId?: ID;
+  bomId?: ID;
+  components: ProductionComponent[];
+  note?: string;
+}
+
 /** A unit of measure the firm uses, e.g. Nos, Kg, Tray. */
 export interface UnitDef {
   /** Shown on bills and stock, e.g. "Kg". Items store this name. */
@@ -547,6 +595,8 @@ export interface Voucher {
   inventoryAdjustment?: InventoryAdjustment;
   /** Stock transfers between godowns (doc 37, T32): a journal with no postings. */
   stockTransfer?: StockTransfer;
+  /** Production (doc 37, T40): components into a finished lot, no postings. */
+  production?: Production;
   delivery?: DeliverySnapshot;
   commission?: CommissionSnapshot;
   fulfillmentManaged?: boolean;

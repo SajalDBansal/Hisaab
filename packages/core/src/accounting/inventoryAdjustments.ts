@@ -54,7 +54,14 @@ function serialsMoved(
   assertSerials(books.items, [...books.vouchers, trial], trial);
   return { serials };
 }
-import { godownKey, lotQtyIn, MAIN_GODOWN, stockLots } from "./stockLots";
+import {
+  godownKey,
+  lotQtyIn,
+  MAIN_GODOWN,
+  stockJournalItems,
+  stockJournalLots,
+  stockLots,
+} from "./stockLots";
 
 export interface StockAdjustmentInput {
   kind: "count" | "damage" | "landed-cost";
@@ -77,6 +84,7 @@ const quantity = (value: number) => Math.round(value * 1000) / 1000;
 const movesStock = (voucher: Voucher) =>
   !!voucher.inventoryAdjustment ||
   !!voucher.stockTransfer ||
+  !!voucher.production ||
   ["sale", "purchase", "credit-note", "debit-note"].includes(voucher.type) ||
   challanMovesStock(voucher);
 
@@ -89,7 +97,7 @@ function assertLatest(books: Books, item: Item, date: string) {
         movesStock(v) &&
         v.date > date &&
         (v.inventoryAdjustment?.itemId === item.id ||
-          v.stockTransfer?.lines.some((line) => line.itemId === item.id) ||
+          stockJournalItems(v).includes(item.id) ||
           v.lines?.some((line) => line.itemId === item.id)),
     )
   )
@@ -247,7 +255,7 @@ export function prepareStockReversal(
           (v.createdAt > original.createdAt ||
             (v.createdAt === original.createdAt && index > originalIndex)))) &&
       (v.inventoryAdjustment?.lotId === movement.lotId ||
-        v.stockTransfer?.lines.some((line) => line.lotId === movement.lotId) ||
+        stockJournalLots(v).includes(movement.lotId) ||
         v.lines?.some(
           (line) =>
             line.itemId === item.id &&

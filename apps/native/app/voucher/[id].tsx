@@ -4,6 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { CancelSheet } from "@/forms/CancelSheet";
 import { StockTransferCard } from "@/forms/StockTransferCard";
+import { ProductionCard } from "@/forms/ProductionCard";
 import { useGodowns } from "@/data/godownHooks";
 import { godownName } from "@repo/core";
 import { VoucherAttachments } from "@/documents/VoucherAttachments";
@@ -350,6 +351,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           {isRecurringType(v.type) &&
           !v.settlementKind &&
           !v.stockTransfer &&
+          !v.production &&
           !v.inventoryAdjustment ? (
             <Button
               label="Repeat"
@@ -425,13 +427,15 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           </Txt>
         ) : (
           <Txt variant="heading">
-            {v.stockTransfer
-              ? "Stock transfer"
-              : v.type === "journal"
-                ? "Journal entry"
-                : v.type === "contra"
-                  ? "Money moved between accounts"
-                  : (v.expenseHead ?? "Expense")}
+            {v.production
+              ? "Production"
+              : v.stockTransfer
+                ? "Stock transfer"
+                : v.type === "journal"
+                  ? "Journal entry"
+                  : v.type === "contra"
+                    ? "Money moved between accounts"
+                    : (v.expenseHead ?? "Expense")}
           </Txt>
         )}
         {v.supplierInvoiceNo ? (
@@ -622,7 +626,9 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           ) : null}
         </>
       ) : v.type === "journal" ? (
-        v.stockTransfer ? (
+        v.production ? (
+          <ProductionCard production={v.production} />
+        ) : v.stockTransfer ? (
           <StockTransferCard transfer={v.stockTransfer} />
         ) : null
       ) : v.type === "contra" ? (
@@ -691,7 +697,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         entity="voucher"
         values={v.customFields}
       />
-      {v.narration && !v.stockTransfer ? (
+      {v.narration && !v.stockTransfer && !v.production ? (
         <Txt variant="small" tone="charcoal">
           {v.narration}
         </Txt>

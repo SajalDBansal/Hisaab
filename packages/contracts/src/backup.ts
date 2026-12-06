@@ -34,7 +34,12 @@ import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
 import { ChequeLayout } from "./ledgers";
 import { TaxSection as TaxSectionSchema } from "./settings";
-import { InventoryAdjustment, StockTransfer } from "./inventory";
+import {
+  BomComponent,
+  InventoryAdjustment,
+  Production,
+  StockTransfer,
+} from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
 import {
@@ -232,6 +237,16 @@ export const BackupRows = {
     address: Text.nullable(),
     active: z.boolean(),
   }),
+  // Bills of materials (doc 37, T40).
+  boms: z.strictObject({
+    ...row,
+    ...stamps,
+    itemId: Id,
+    outputQty: Quantity,
+    components: z.array(BomComponent.strict()),
+    note: Text.nullable(),
+    active: z.boolean(),
+  }),
   units: z.strictObject({
     ...firm,
     name: Text,
@@ -334,6 +349,8 @@ export const BackupRows = {
     salespersonId: Id.nullable().optional(),
     // Stock transfers between godowns (doc 37, T32); older files have none.
     stockTransfer: StockTransfer.strict().nullable().optional(),
+    // Production (doc 37, T40); older files have none.
+    production: Production.strict().nullable().optional(),
   }),
   voucherLines: z.strictObject({
     ...entry,
@@ -668,6 +685,8 @@ export const FirmExportData = z.strictObject({
   priceLists: rows(BackupRows.priceLists).optional(),
   // Optional: version 5 files made before godowns have none (doc 37, T32).
   godowns: rows(BackupRows.godowns).optional(),
+  // Optional: version 5 files made before manufacturing have none (doc 37, T40).
+  boms: rows(BackupRows.boms).optional(),
 });
 export type FirmExportData = z.infer<typeof FirmExportData>;
 

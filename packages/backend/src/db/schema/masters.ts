@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { ChequeLayout, OpeningStockLot } from "@repo/core";
-import type { CustomFieldValues } from "@repo/core";
+import type { BomComponent, CustomFieldValues } from "@repo/core";
 import {
   boolean,
   bigint,
@@ -158,6 +158,26 @@ export const items = pgTable(
       sql`${t.purchasePrice} >= 0 and ${t.salePrice} >= 0 and ${t.mrp} >= 0`,
     ),
   ],
+);
+
+/** Bills of materials (doc 37, T40): one per finished item. */
+export const boms = pgTable(
+  "boms",
+  {
+    id: primaryId(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "restrict" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "restrict" }),
+    outputQty: quantity("output_qty").notNull(),
+    components: jsonb("components").$type<BomComponent[]>().notNull(),
+    note: text("note"),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("boms_firm_item_idx").on(t.firmId, t.itemId)],
 );
 
 /** Units of measure a firm uses (Nos, Kg ...). Items store the unit name. */

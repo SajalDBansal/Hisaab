@@ -13,6 +13,7 @@ import type {
   AuditChange,
   AuditEntry,
   Firm,
+  Bom,
   Godown,
   ID,
   InvoiceSettings,
@@ -43,6 +44,8 @@ export interface Db {
   taxSections?: { sections: TaxSection[]; version: number };
   /** Godowns other than the built-in main godown (doc 37, T32). */
   godowns?: Godown[];
+  /** Bills of materials (doc 37, T40). */
+  boms?: Bom[];
   /** Optional modules switched on in Settings → Features (doc 37, Phase 3). */
   firmFeatures?: {
     features: Partial<Record<string, boolean>>;

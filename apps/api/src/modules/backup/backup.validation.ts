@@ -331,7 +331,19 @@ export function validateExportLinks(payload: FirmExportPayload) {
   for (const item of data.items)
     for (const key of Object.keys(item.godownLevels ?? {})) godown(key);
   for (const line of data.voucherLines) godown(line.godownId);
+  // Bills of materials and production (doc 37, T40) name items.
+  const boms = ids(data.boms ?? []);
+  for (const bom of data.boms ?? [])
+    for (const id of [bom.itemId, ...bom.components.map((c) => c.itemId)])
+      reference(id, items);
   for (const voucher of data.vouchers) {
+    const made = voucher.production;
+    if (made) {
+      godown(made.godownId);
+      reference(made.bomId ?? null, boms);
+      for (const id of [made.itemId, ...made.components.map((c) => c.itemId)])
+        reference(id, items);
+    }
     godown(voucher.inventoryAdjustment?.godownId);
     const transfer = voucher.stockTransfer;
     if (!transfer) continue;
