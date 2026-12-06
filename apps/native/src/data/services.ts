@@ -86,6 +86,8 @@ export const demoServices = {
   // Godowns and stock transfers (doc 37, T32), on the in-memory books.
   godownService: demo.godownService,
   serialService: demo.serialService,
+  // Payroll (doc 37, T48), on the in-memory books.
+  payrollService: demo.payrollService,
   printService: demo.printService,
   searchService: demo.searchService,
   notificationService: {

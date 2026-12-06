@@ -67,7 +67,7 @@ export function payslipHtml({
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=800"><title>Payslip - ${esc(line.employeeName)} - ${esc(monthName(run.month))}</title><style>
   @page { size: A4 portrait; margin: 14mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; color: #17201b; background: white; font: 12px Arial, sans-serif; }
+  body { margin: 0; padding: 0 16px; color: #17201b; background: white; font: 12px Arial, sans-serif; }
   .top { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid #17201b; padding-bottom: 10px; }
   h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0; text-align: right; }
   p { margin: 2px 0; } .muted { color: #526158; }
