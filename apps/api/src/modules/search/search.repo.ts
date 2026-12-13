@@ -95,6 +95,7 @@ export const searchRepo = {
           or(
             sql`lower(${items.name}) like lower(${like})`,
             sql`${items.code} ilike ${like}`,
+            sql`${items.barcode} = ${query.trim()}`,
             sql`${items.hsn} ilike ${like}`,
           ),
         ),

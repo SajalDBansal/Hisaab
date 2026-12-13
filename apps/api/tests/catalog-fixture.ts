@@ -15,7 +15,7 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Who = { id: string; cookie: string };
 
 // Only the explicitly supplied disposable database; never .env.
-export async function catalogFixture(name: string) {
+export async function catalogFixture(name: string, firmInput: object = {}) {
   const databaseUrl = process.env.HISAAB_DATA_TEST_URL;
   assert.ok(databaseUrl);
   const url = new URL(databaseUrl);
@@ -113,6 +113,7 @@ export async function catalogFixture(name: string) {
       city: "Delhi",
       stateCode: "07",
       gstRegistration: "unregistered",
+      ...firmInput,
     })
   ).id;
   const party = (type: "customer" | "supplier", extra: object = {}) =>

@@ -1,3 +1,5 @@
+import type { ChequeLayout } from "./print/cheque";
+import type { TcsCollection } from "./accounting/taxSections";
 import type { ChallanType } from "./accounting/challans";
 import type { CustomFieldValues } from "./customFields";
 /**
@@ -279,6 +281,117 @@ export interface Item {
   openingBookScope?: BookScope;
   openingLots?: OpeningStockLot[];
   batch?: { number: string; expiry: ISODate };
+  /**
+   * Minimum stock per godown (doc 37, T32), by godown id ("main" for the main
+   * godown). Used only while the godowns module is on.
+   */
+  godownLevels?: Record<string, number>;
+  /** Each unit has a serial / IMEI number (doc 37, T33), while the serials module is on. */
+  trackSerials?: boolean;
+  /** Barcode printed on labels and scanned on bills (doc 37, T34); unique per firm. */
+  barcode?: string;
+}
+
+/** A place stock is kept (doc 37, T32). The main godown is built in and not stored. */
+export interface Godown {
+  id: ID;
+  name: string;
+  address?: string;
+  /** Switched-off godowns can't take new stock; their stock can still move out. */
+  active: boolean;
+  version?: number;
+}
+
+/** One lot's stock moved between godowns at cost; no ledger postings (doc 37, T32). */
+export interface StockTransferLine {
+  itemId: ID;
+  lotId: string;
+  qty: number;
+  /** Serial numbers moved (doc 37, T33). */
+  serials?: string[];
+}
+
+/** A stock transfer: a journal entry with no postings that moves lots between godowns. */
+export interface StockTransfer {
+  /** Missing = the main godown. */
+  fromGodownId?: ID;
+  toGodownId?: ID;
+  /** Job work (doc 37, T41): stock goes to, or comes back from, this job worker. */
+  fromJobWorkerId?: ID;
+  toJobWorkerId?: ID;
+  lines: StockTransferLine[];
+  reason?: string;
+}
+
+/** An item and quantity (base unit) on a job work entry (doc 37, T41). */
+export interface JobWorkLine {
+  itemId: ID;
+  qty: number;
+}
+
+/**
+ * Job work (doc 37, T41): an order, or material sent / received. Out = you
+ * send material to a job worker (the stock moves with the entry's transfer
+ * and production); in = a principal's material, kept as quantities only.
+ */
+export interface JobWork {
+  kind: "order" | "send" | "receive";
+  side: "out" | "in";
+  partyId: ID;
+  orderId?: ID;
+  lines: JobWorkLine[];
+  /** Orders: goods expected back (out) or to deliver (in); receives: goods made. */
+  output?: JobWorkLine[];
+  dueDate?: ISODate;
+  note?: string;
+}
+
+/** One component of a bill of materials (doc 37, T40), per the BOM's output quantity. */
+export interface BomComponent {
+  itemId: ID;
+  qty: number;
+  /** Extra used up in making, as a percentage of `qty` (0-100). */
+  wastagePct?: number;
+}
+
+/** A bill of materials (doc 37, T40): what `outputQty` units of a finished item use. */
+export interface Bom {
+  id: ID;
+  /** The finished item; one BOM per item. */
+  itemId: ID;
+  outputQty: number;
+  components: BomComponent[];
+  note?: string;
+  active: boolean;
+  version?: number;
+}
+
+/** Stock a production consumed from one lot, at its FIFO cost. */
+export interface ProductionComponent {
+  itemId: ID;
+  lotId: string;
+  qty: number;
+  stockCost: Paise;
+}
+
+/**
+ * A production entry (doc 37, T40): a journal with no postings that consumes
+ * components oldest first and makes a finished lot valued at their cost.
+ */
+export interface Production {
+  /** The finished item and how many units (base unit) were made. */
+  itemId: ID;
+  qty: number;
+  /** Value of the finished lot: the components' FIFO cost. */
+  stockCost: Paise;
+  bookScope: BookScope;
+  /** Where the finished goods go and, without a job worker, where components come from. */
+  godownId?: ID;
+  /** Job work (doc 37, T41): components were with this job worker and turned into the goods there. */
+  jobWorkerId?: ID;
+  bomId?: ID;
+  components: ProductionComponent[];
+  note?: string;
 }
 
 /** A unit of measure the firm uses, e.g. Nos, Kg, Tray. */
@@ -312,6 +425,10 @@ export interface InventoryAdjustment {
   value: Paise;
   reason: string;
   reversesId?: ID;
+  /** The godown whose stock was counted or damaged (doc 37, T32); missing = main. */
+  godownId?: ID;
+  /** Serial numbers removed (loss, count down) or added (count up), doc 37 T33. */
+  serials?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +445,9 @@ export interface Ledger {
   shortName: string;
   openingBalance: Paise;
   openingGstBalance?: Paise;
+  /** Bank accounts: where each field prints on this bank's cheque leaf (doc 37, T46). */
+  chequeLayout?: ChequeLayout;
+  version?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -391,6 +511,16 @@ export interface InvoiceLine {
   /** Purchases: the batch bought and when it expires (doc 37, T38); carried by its stock lot. */
   batchNumber?: string;
   expiryDate?: ISODate;
+  /**
+   * Godown the stock comes from (sales, challans, debit notes) or goes into
+   * (purchases, credit notes), doc 37 T32. Missing = the main godown.
+   */
+  godownId?: ID;
+  /**
+   * Serial / IMEI numbers of the units on the line (doc 37, T33): bought,
+   * sold, returned or sent back. One per base unit for serial-tracked items.
+   */
+  serials?: string[];
   itemId: ID;
   /** Quantity as entered: in the item's base unit, or in `per.unit` when set (e.g. 2 Box). */
   qty: number;
@@ -491,6 +621,12 @@ export interface Voucher {
   /** Header custom field values by field key (doc 37, T07). */
   customFields?: CustomFieldValues;
   inventoryAdjustment?: InventoryAdjustment;
+  /** Stock transfers between godowns (doc 37, T32): a journal with no postings. */
+  stockTransfer?: StockTransfer;
+  /** Production (doc 37, T40): components into a finished lot, no postings. */
+  production?: Production;
+  /** Job work orders and material entries (doc 37, T41); no postings. */
+  jobWork?: JobWork;
   delivery?: DeliverySnapshot;
   commission?: CommissionSnapshot;
   fulfillmentManaged?: boolean;
@@ -563,6 +699,8 @@ export interface Voucher {
   expenseHead?: string;
   /** Payments only: tax deducted at source and kept back from the supplier. */
   tds?: TdsDeduction;
+  /** Sales only: TCS collected on the bill, after GST (doc 37, T28). */
+  tcs?: TcsCollection;
 
   /** Journals only: the free Dr/Cr lines. */
   journalLines?: JournalLine[];
@@ -637,6 +775,8 @@ export interface NewInvoiceInput {
   sourceId?: ID;
   /** A retail sale (doc 37, T02): paid in full now and numbered in the retail series. */
   retail?: RetailDetails;
+  /** Sales only, with TCS switched on (doc 37, T28): section and rate; on an edit, undefined keeps it and null clears it. */
+  tcs?: { section: string; rate: number } | null;
 }
 
 /**
@@ -827,7 +967,14 @@ export interface NewNoteInput {
   againstId: ID;
   date: ISODate;
   /** `index` is the line's position on the original bill; `qty` is in that line's unit. */
-  lines: { index: number; qty: number }[];
+  lines: {
+    index: number;
+    qty: number;
+    /** Credit notes: the godown the goods come back into; debit notes: where they leave from. */
+    godownId?: ID;
+    /** Serial numbers coming back / going back (doc 37, T33). */
+    serials?: string[];
+  }[];
   reason: string;
   narration?: string;
 }

@@ -15,7 +15,8 @@ import {
 import { APP_NAME } from "@/data/labels";
 import { useData } from "@/data/DataProvider";
 
-import { useFirm, useTeam } from "@/data/queries";
+import { useFeatures, useFirm, useTeam } from "@/data/queries";
+import type { FeatureKey } from "@repo/core";
 import { space } from "@/theme";
 
 interface Row {
@@ -26,6 +27,8 @@ interface Row {
   /** Hidden unless the current user has this permission. */
   needs?: "settings" | "team" | "reports" | "accounts";
   ownerOnly?: boolean;
+  /** Shown only while this optional module is on (doc 37, Phase 3). */
+  feature?: FeatureKey;
 }
 
 const SECTIONS: { title: string; rows: Row[] }[] = [
@@ -104,6 +107,12 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         icon: "briefcase",
         href: "/loans",
         needs: "reports",
+      },
+      {
+        title: "Bulk entries",
+        note: "Import sales, receipts, payments and journals from CSV or Excel, or type many at once",
+        icon: "grid",
+        href: "/bulk",
       },
       {
         title: "Import records",
@@ -214,6 +223,28 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "settings",
       },
       {
+        title: "TDS and TCS",
+        note: "Sections, rates and limits for TDS and TCS",
+        icon: "percent",
+        href: "/settings/tax-sections",
+        needs: "settings",
+      },
+      {
+        title: "Features",
+        note: "Switch on godowns, serial numbers, manufacturing, payroll…",
+        icon: "toggle-right",
+        href: "/settings/features",
+        needs: "settings",
+      },
+      {
+        title: "Godowns",
+        note: "Places your stock is kept; transfers between them",
+        icon: "home",
+        href: "/settings/godowns",
+        needs: "settings",
+        feature: "godowns",
+      },
+      {
         title: "Stock control",
         note: "Minimum stock on new sales; whether challans move stock",
         icon: "package",
@@ -268,6 +299,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
 
 export default function SettingsScreen() {
   const { role } = useData();
+  const features = useFeatures();
   const firm = useFirm();
   const team = useTeam();
   const me = team.data?.members.find((m) => m.id === team.data?.currentUserId);
@@ -317,6 +349,7 @@ export default function SettingsScreen() {
       {SECTIONS.map((s) => {
         const rows = s.rows.filter(
           (r) =>
+            (!r.feature || !!features.data?.features[r.feature]) &&
             (!r.ownerOnly || role === "owner") &&
             (!r.needs || (!!role && can(role, r.needs))),
         );

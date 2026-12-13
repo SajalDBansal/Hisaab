@@ -7,6 +7,7 @@ import { allocateBillDiscount, calcInvoice } from "../accounting/invoice";
 import { CONVERTS_TO, isOrderType } from "../accounting/orders";
 import { CHALLAN_TYPES, firmChallanStock } from "../accounting/challans";
 import { assertLotsAvailable, selectStockLines } from "../accounting/stockLots";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { captureVoucherSnapshot } from "../accounting/voucherSnapshot";
 import { addDays } from "../dates";
 import type { NewOrderInput, OrderType, Voucher } from "../types";
@@ -118,6 +119,9 @@ export function createOrder(
       [...db.vouchers, voucher],
       lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
     );
+    // A challan moving serial-tracked goods names their serials (doc 37, T33).
+    checkLineSerials(db, lines, true);
+    assertSerials(db.items, [...db.vouchers, voucher], voucher);
   }
   if (input.sourceId) markConverted(db, input.sourceId, voucher, party.id);
   db.vouchers.push(voucher);

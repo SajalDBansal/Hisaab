@@ -3,6 +3,11 @@ import { useSalespersons } from "@/data/catalogHooks";
 import { useState } from "react";
 import { View } from "react-native";
 import { CancelSheet } from "@/forms/CancelSheet";
+import { StockTransferCard } from "@/forms/StockTransferCard";
+import { ProductionCard } from "@/forms/ProductionCard";
+import { JobWorkCard, jobWorkTitle } from "@/forms/JobWorkCard";
+import { useGodowns } from "@/data/godownHooks";
+import { godownName } from "@repo/core";
 import { VoucherAttachments } from "@/documents/VoucherAttachments";
 
 /** Button text for turning an estimate / order into something else. */
@@ -154,6 +159,9 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
     ? (salespersons.data?.rows.find((s) => s.id === v.salespersonId)?.name ??
       "")
     : "";
+  // Godown of the bill's goods (doc 37, T32); shown only when one was named.
+  const godowns = useGodowns();
+  const lineGodown = v.lines?.find((l) => l.godownId)?.godownId;
   const { role } = useData();
   const customDefs = useCustomFields().data;
   const canWrite = canManageVoucher(role, v.type);
@@ -331,7 +339,22 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
               ) : null}
             </>
           ) : null}
-          {isRecurringType(v.type) && !v.settlementKind ? (
+          {v.type === "payment" &&
+          v.mode === "cheque" &&
+          v.status === "posted" ? (
+            <Button
+              label="Print cheque"
+              size="sm"
+              icon="printer"
+              onPress={() => router.push(`/print/${v.id}?cheque=1` as Href)}
+            />
+          ) : null}
+          {isRecurringType(v.type) &&
+          !v.settlementKind &&
+          !v.stockTransfer &&
+          !v.production &&
+          !v.jobWork &&
+          !v.inventoryAdjustment ? (
             <Button
               label="Repeat"
               size="sm"
@@ -406,11 +429,17 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           </Txt>
         ) : (
           <Txt variant="heading">
-            {v.type === "journal"
-              ? "Journal entry"
-              : v.type === "contra"
-                ? "Money moved between accounts"
-                : (v.expenseHead ?? "Expense")}
+            {v.jobWork
+              ? jobWorkTitle(v.jobWork)
+              : v.production
+                ? "Production"
+                : v.stockTransfer
+                  ? "Stock transfer"
+                  : v.type === "journal"
+                    ? "Journal entry"
+                    : v.type === "contra"
+                      ? "Money moved between accounts"
+                      : (v.expenseHead ?? "Expense")}
           </Txt>
         )}
         {v.supplierInvoiceNo ? (
@@ -421,6 +450,11 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         {salesperson ? (
           <Txt variant="small" tone="body">
             Salesperson {salesperson}
+          </Txt>
+        ) : null}
+        {lineGodown ? (
+          <Txt variant="small" tone="body">
+            Godown {godownName(godowns.data, lineGodown)}
           </Txt>
         ) : null}
         <Money
@@ -521,8 +555,21 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
             <KeyValue
               label="Total"
               value={formatINR(d.totals.grandTotal)}
-              strong
+              strong={!v.tcs}
             />
+            {v.tcs ? (
+              <>
+                <KeyValue
+                  label={`TCS ${v.tcs.section} @ ${v.tcs.rate}%`}
+                  value={formatINR(v.tcs.amount)}
+                />
+                <KeyValue
+                  label="Total with TCS"
+                  value={formatINR(v.amount)}
+                  strong
+                />
+              </>
+            ) : null}
             {isNote && v.status === "posted" ? (
               <KeyValue
                 label={`Adjusted against ${d.against?.number ?? "bill"}`}
@@ -582,7 +629,15 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
             </View>
           ) : null}
         </>
-      ) : v.type === "journal" ? null : v.type === "contra" ? (
+      ) : v.type === "journal" ? (
+        v.jobWork ? (
+          <JobWorkCard v={v} />
+        ) : v.production ? (
+          <ProductionCard production={v.production} />
+        ) : v.stockTransfer ? (
+          <StockTransferCard transfer={v.stockTransfer} />
+        ) : null
+      ) : v.type === "contra" ? (
         <Card style={{ gap: 0 }}>
           <KeyValue label="From" value={d.ledgerName ?? ""} />
           <KeyValue label="To" value={d.toLedgerName ?? ""} />
@@ -611,10 +666,14 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
                 value={formatINR(v.amount + v.tds.amount)}
               />
               <KeyValue
-                label={`TDS ${v.tds.section} @ ${v.tds.rate}%`}
+                label={`TDS ${v.tds.section} @ ${v.tds.rate}%${v.type === "receipt" ? " deducted by the customer" : ""}`}
                 value={`−${formatINR(v.tds.amount)}`}
               />
-              <KeyValue label="Net paid" value={formatINR(v.amount)} strong />
+              <KeyValue
+                label={v.type === "receipt" ? "Net received" : "Net paid"}
+                value={formatINR(v.amount)}
+                strong
+              />
             </>
           ) : null}
           {d.allocatedTo.map((a) => (
@@ -644,7 +703,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         entity="voucher"
         values={v.customFields}
       />
-      {v.narration ? (
+      {v.narration && !v.stockTransfer && !v.production && !v.jobWork ? (
         <Txt variant="small" tone="charcoal">
           {v.narration}
         </Txt>

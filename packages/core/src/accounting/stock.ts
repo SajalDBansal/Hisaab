@@ -55,6 +55,24 @@ export function stockMovements(
       });
       continue;
     }
+    // Production (doc 37, T40): components out, finished goods in.
+    if (isPosted(v) && v.production) {
+      const p = v.production;
+      const out = p.components
+        .filter((c) => c.itemId === itemId)
+        .reduce((sum, c) => sum + c.qty, 0);
+      const qty =
+        Math.round(((p.itemId === itemId ? p.qty : 0) - out) * 1000) / 1000;
+      if (qty)
+        rows.push({
+          voucherId: v.id,
+          number: v.number,
+          date: v.date,
+          type: "journal",
+          qty,
+        });
+      continue;
+    }
     // Stock comes in on purchases and sales returns, goes out on sales and purchase returns
     const inward = v.type === "purchase" || v.type === "credit-note";
     // A delivery challan moves stock out until it is billed; then the invoice does

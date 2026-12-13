@@ -32,7 +32,7 @@ export function partyEffect(v: Voucher, partyId: string): Paise {
     case "sale":
       return v.amount; // customer now owes more
     case "receipt":
-      return -v.amount; // customer paid us
+      return -(v.amount + (v.tds?.amount ?? 0)); // customer paid us (TDS they kept back still clears the bill)
     case "purchase":
       return -v.amount; // we now owe the supplier more
     case "payment":

@@ -8,6 +8,9 @@ type ExtrasRow = {
   notForSale: boolean;
   tags: string[];
   maxStock: number | null;
+  godownLevels?: Record<string, number> | null;
+  trackSerials?: boolean;
+  barcode?: string | null;
 };
 
 /**
@@ -25,7 +28,12 @@ export const itemExtras = (
   | "variantAttributes"
   | "parentId"
   | "variantValues"
+  | "godownLevels"
+  | "trackSerials"
+  | "barcode"
 > => ({
+  ...(row.trackSerials ? { trackSerials: true } : {}),
+  ...(row.barcode ? { barcode: row.barcode } : {}),
   ...(row.variantAttributes?.length
     ? { variantAttributes: row.variantAttributes }
     : {}),
@@ -37,14 +45,35 @@ export const itemExtras = (
   ...(row.notForSale ? { notForSale: true } : {}),
   ...(row.tags?.length ? { tags: [...row.tags] } : {}),
   ...(row.maxStock ? { maxStock: row.maxStock } : {}),
+  ...(row.godownLevels && Object.keys(row.godownLevels).length
+    ? { godownLevels: { ...row.godownLevels } }
+    : {}),
 });
 
 /** Columns for an item save. */
 export const itemExtraColumns = (
-  i: Pick<Item, "kind" | "notForSale" | "tags" | "maxStock">,
+  i: Pick<
+    Item,
+    | "kind"
+    | "notForSale"
+    | "tags"
+    | "maxStock"
+    | "godownLevels"
+    | "trackSerials"
+    | "barcode"
+  >,
 ) => ({
+  barcode: i.barcode || null,
+  trackSerials: (i.trackSerials && i.kind !== "service") ?? false,
   kind: i.kind ?? "goods",
   notForSale: i.notForSale ?? false,
   tags: i.tags ?? [],
   maxStock: i.maxStock || null,
+  godownLevels: cleanLevels(i.godownLevels),
 });
+
+/** Per-godown minimums (doc 37, T32) without zeros; null when none. */
+function cleanLevels(levels: Record<string, number> | undefined) {
+  const kept = Object.entries(levels ?? {}).filter(([, qty]) => qty > 0);
+  return kept.length ? Object.fromEntries(kept) : null;
+}

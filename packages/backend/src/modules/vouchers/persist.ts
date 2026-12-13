@@ -1,6 +1,7 @@
 import {
   checkVoucherDate,
   postingTotals,
+  stockJournalItems,
   stockMovements,
   tracksStock,
   voucherPostings,
@@ -64,6 +65,9 @@ function headerColumns(v: Voucher, ids: ReturnType<typeof idMapper>) {
     delivery: v.delivery ?? null,
     commission: v.commission ?? null,
     customFields: v.customFields ?? null,
+    stockTransfer: v.stockTransfer ?? null,
+    production: v.production ?? null,
+    jobWork: v.jobWork ?? null,
     inventoryAdjustment: v.inventoryAdjustment
       ? {
           ...v.inventoryAdjustment,
@@ -95,6 +99,9 @@ function headerColumns(v: Voucher, ids: ReturnType<typeof idMapper>) {
     tdsSection: v.tds?.section ?? null,
     tdsRate: v.tds?.rate ?? null,
     tdsAmount: v.tds?.amount ?? 0,
+    tcsSection: v.tcs?.section ?? null,
+    tcsRate: v.tcs?.rate ?? null,
+    tcsAmount: v.tcs?.amount ?? 0,
     billDiscountPercent: v.billDiscount?.percent ?? null,
     billDiscountAmount: v.billDiscount?.amount ?? 0,
     retail: v.retail ?? null,
@@ -313,6 +320,8 @@ export async function saveChanges(
           exactMath: l.exactMath ?? false,
           batchNumber: l.batchNumber ?? null,
           expiryDate: l.expiryDate ?? null,
+          godownId: l.godownId ?? null,
+          serials: l.serials?.length ? l.serials : null,
         })),
       );
     if (v.charges?.length)
@@ -374,7 +383,7 @@ export async function saveChanges(
     const moves = [
       ...new Set([
         ...(v.lines ?? []).map((l) => l.itemId),
-        ...(v.inventoryAdjustment ? [v.inventoryAdjustment.itemId] : []),
+        ...stockJournalItems(v),
       ]),
     ]
       // Services hold no stock (doc 37, T39).

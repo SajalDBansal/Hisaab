@@ -61,6 +61,7 @@ import {
   priceListFor,
   priceListRate,
   isVariantParent,
+  calcTcs,
 } from "@repo/core";
 import {
   AmountField,
@@ -102,7 +103,11 @@ import {
   usePartyItems,
   useSaleMargin,
   useInvoiceSettings,
+  useFeature,
+  useTaxSections,
 } from "@/data/queries";
+import { TcsFields } from "./TcsFields";
+import { ScanButton } from "@/components/ScanButton";
 import { useDebounced } from "@/data/useDebounced";
 import { useOfflineBooks } from "@/data/useOfflineBooks";
 import { takePicked } from "@/data/picked";
@@ -126,6 +131,9 @@ import {
   type LineDraft,
 } from "./invoiceDraft";
 import { InvoiceExtras } from "./InvoiceExtras";
+import { GodownField } from "./GodownField";
+import { SerialInput, SerialPicker } from "./SerialFields";
+import { serialsInStock } from "@repo/core";
 import { usePriceLists, useSalespersons } from "@/data/catalogHooks";
 
 /** Bills, plus estimates and orders (same form, no payment and no posting). */
@@ -383,6 +391,15 @@ export function InvoiceForm({
   // Salesperson (doc 37, T10): the saved one, else the one made from, else
   // the logged-in member's own salesperson on a new entry.
   const withSalesperson = carriesSalesperson(kind);
+  // Godowns (doc 37, T32): one godown for the bill's goods, while the module is on.
+  const godownsOn = useFeature("godowns");
+  // Serial numbers (doc 37, T33): tracked goods list or pick one per unit.
+  const serialsOn = useFeature("serials");
+  // Scan items in with the camera (doc 37, T34).
+  const barcodesOn = useFeature("barcodes");
+  const [godownId, setGodownId] = useState<string | undefined>(
+    prefill?.lines?.find((l) => l.godownId)?.godownId,
+  );
   const salespersons = useSalespersons();
   const [salespersonId, setSalespersonId] = useState<string | undefined>(
     prefill?.salespersonId,
@@ -409,6 +426,13 @@ export function InvoiceForm({
     ? { salespersonId: salespersonId ?? (editing ? null : undefined) }
     : {};
   const [showErrors, setShowErrors] = useState(false);
+  // TCS on sales (doc 37, T28), only with the module on in Settings → Features.
+  const tcsModule = useFeature("tcs");
+  const taxSections = useTaxSections();
+  const [tcsSection, setTcsSection] = useState(editing?.tcs?.section ?? "");
+  const [tcsRateText, setTcsRateText] = useState(
+    editing?.tcs ? String(editing.tcs.rate) : "",
+  );
 
   const party = parties.data?.find((r) => r.party.id === partyId);
   const priceLists = usePriceLists();
@@ -442,7 +466,10 @@ export function InvoiceForm({
           : "gst"
         : (lot?.bookScope ??
           (booksFor(l.itemId).length > 1 ? sellFrom : undefined));
-    return invoiceDraftLine(l, itemFor(l), bookScope);
+    const line = invoiceDraftLine(l, itemFor(l), bookScope);
+    return godownsOn && godownId && itemFor(l)?.kind !== "service"
+      ? { ...line, godownId }
+      : line;
   });
   // Composition sales and firms without GST: no GST on the bill
   const invoiceLines = applyGstMode(rawLines, taxMode, side).map((l) =>
@@ -540,11 +567,25 @@ export function InvoiceForm({
     date,
   );
   const modeProblem = party ? modeBlocker(taxMode, side, interState) : null;
+  const tcsShown = kind === "sale" && !mixed && (tcsModule || !!editing?.tcs);
+  const tcsRate = Number(tcsRateText) || 0;
+  const tcsAmount =
+    tcsShown && tcsSection ? calcTcs(totals.grandTotal, tcsRate) : 0;
+  /** What the customer is billed: the invoice total plus any TCS. */
+  const billTotal = totals.grandTotal + tcsAmount;
+  const tcsInput =
+    kind !== "sale"
+      ? {}
+      : tcsShown && tcsSection
+        ? { tcs: { section: tcsSection, rate: tcsRate } }
+        : editing?.tcs
+          ? { tcs: null }
+          : {};
   const paidNow =
     paid === "none"
       ? 0
       : paid === "full"
-        ? totals.grandTotal
+        ? billTotal
         : (parseRupees(paidText) ?? 0);
   const stockProblem =
     usesStock &&
@@ -571,7 +612,7 @@ export function InvoiceForm({
       kind: side,
       partyId,
       lines: invoiceLines,
-      grandTotal: totals.grandTotal,
+      grandTotal: billTotal,
       paidNow,
     });
 
@@ -587,7 +628,10 @@ export function InvoiceForm({
       lines: stockLines,
       charges,
       interState,
-      amount: totals.grandTotal,
+      amount: billTotal,
+      tcs: tcsAmount
+        ? { section: tcsSection, rate: tcsRate, amount: tcsAmount }
+        : undefined,
       createdAt: "",
     },
     {
@@ -743,6 +787,7 @@ export function InvoiceForm({
       supplierInvoiceNo:
         kind === "purchase" ? supplierInvoiceNo || undefined : undefined,
       customFields: customValues,
+      ...tcsInput,
     };
     try {
       if (editing) {
@@ -852,9 +897,7 @@ export function InvoiceForm({
   const replacedAmount =
     editing?.partyId === party?.party.id ? (editing?.amount ?? 0) : 0;
   const projectedBalance =
-    (party?.balance ?? 0) +
-    totals.grandTotal -
-    (editing ? replacedAmount : paidNow);
+    (party?.balance ?? 0) + billTotal - (editing ? replacedAmount : paidNow);
   const overLimit =
     kind === "sale" &&
     (party?.party.creditLimit ?? 0) > 0 &&
@@ -895,7 +938,7 @@ export function InvoiceForm({
       footer={
         <FooterBar>
           <View style={{ flex: 1 }}>
-            <Money value={totals.grandTotal} variant="heading" />
+            <Money value={billTotal} variant="heading" />
             <Txt
               variant="caption"
               tone={showErrors && problem ? "give" : "body"}
@@ -905,7 +948,7 @@ export function InvoiceForm({
                 ? problem
                 : isOrder
                   ? `${text.title.replace("New ", "")} total`
-                  : `Balance due ${formatINR(totals.grandTotal - paidNow)}`}
+                  : `Balance due ${formatINR(billTotal - paidNow)}`}
             </Txt>
           </View>
           <Button
@@ -947,6 +990,23 @@ export function InvoiceForm({
         onChange={setCustomValues}
       />
       <AttachmentPicker {...attachments} />
+      {kind === "sale" || kind === "purchase" || challanStock ? (
+        <GodownField
+          label={
+            kind === "purchase"
+              ? "Godown (goods go into)"
+              : "Godown (goods leave from)"
+          }
+          value={godownId}
+          onChange={(id) => {
+            setGodownId(id);
+            // A chosen batch belongs to the old godown's stock.
+            setLines((rows) =>
+              rows.map((r) => ({ ...r, stockLotId: undefined })),
+            );
+          }}
+        />
+      ) : null}
       {withSalesperson && salespersonOptions.length > 0 ? (
         <SelectField
           label="Salesperson"
@@ -1200,6 +1260,36 @@ export function InvoiceForm({
                   />
                 )}
               </View>
+              {serialsOn && item?.trackSerials && kind === "purchase" ? (
+                <SerialInput
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
+              {serialsOn && item?.trackSerials && usesStock ? (
+                <SerialPicker
+                  available={serialsInStock(lotPool, l.itemId, godownId)}
+                  value={l.serials ?? []}
+                  onChange={(serials) =>
+                    updateLine(l.key, {
+                      serials,
+                      inAlt: false,
+                      stockLotId: undefined,
+                      ...(serials.length
+                        ? { qty: String(serials.length) }
+                        : {}),
+                    })
+                  }
+                />
+              ) : null}
               {kind === "purchase" && item && item.kind !== "service" ? (
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <TextField
@@ -1333,12 +1423,31 @@ export function InvoiceForm({
         {mixed ? (
           <Notice text="GST and non-GST stock: two separately numbered bills." />
         ) : null}
-        <Button
-          label="Add item"
-          icon="plus"
-          onPress={() => setPicker("item")}
-          style={{ borderStyle: "dashed", borderColor: colors.mute }}
-        />
+        <View
+          style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}
+        >
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Add item"
+              icon="plus"
+              onPress={() => setPicker("item")}
+              style={{ borderStyle: "dashed", borderColor: colors.mute }}
+            />
+          </View>
+          {barcodesOn ? (
+            <ScanButton
+              onScan={(code) => {
+                const hit = (items.data ?? []).find(
+                  (r) =>
+                    r.item.barcode === code.trim() ||
+                    r.item.code === code.trim().toUpperCase(),
+                );
+                if (hit) addItem(hit.item);
+                else showError("No item has this barcode", code);
+              }}
+            />
+          ) : null}
+        </View>
       </View>
 
       {/* Charges and totals */}
@@ -1360,6 +1469,19 @@ export function InvoiceForm({
         discountText={discountText}
         onDiscountText={setDiscountText}
       />
+      {tcsShown ? (
+        <TcsFields
+          sections={taxSections.data?.sections ?? []}
+          section={tcsSection}
+          onSection={(section, rate) => {
+            setTcsSection(section);
+            if (rate !== undefined) setTcsRateText(String(rate));
+          }}
+          rateText={tcsRateText}
+          onRateText={setTcsRateText}
+          amount={tcsAmount}
+        />
+      ) : null}
 
       <Card style={{ gap: 0 }}>
         {totals.billDiscount ? (
@@ -1398,10 +1520,23 @@ export function InvoiceForm({
             isOrder ? "Total" : kind === "sale" ? "Invoice total" : "Bill total"
           }
           value={formatINR(totals.grandTotal)}
-          strong
+          strong={!tcsAmount}
         />
+        {tcsAmount ? (
+          <>
+            <KeyValue
+              label={`TCS ${tcsSection} @ ${tcsRate}%`}
+              value={formatINR(tcsAmount)}
+            />
+            <KeyValue
+              label="Total with TCS"
+              value={formatINR(billTotal)}
+              strong
+            />
+          </>
+        ) : null}
         <Txt variant="caption" tone="body" style={{ paddingTop: space.sm }}>
-          {amountInWords(totals.grandTotal)}
+          {amountInWords(billTotal)}
         </Txt>
         {margin && margin.total.margin !== null ? (
           <View
@@ -1639,6 +1774,8 @@ export function InvoiceForm({
                   : ` · ${taxTypeLabel(itemTaxType(r.item))}`
             }`,
             right: <Money value={r.item[text.priceKey]} variant="small" />,
+            // Typing or scanning a barcode finds the item (doc 37, T34).
+            keywords: r.item.barcode,
           }))}
       />
       <PickerSheet

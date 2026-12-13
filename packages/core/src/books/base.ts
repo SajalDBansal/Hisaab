@@ -1,3 +1,5 @@
+import type { TaxSection } from "../accounting/taxSections";
+import type { Employee, PayrollRun } from "../accounting/payroll";
 /** Book state, defaults, numbering, party lookup and the audit log shared by every entry. */
 import type { CustomAccount } from "../accounting/accounts";
 import type { OpeningAccount } from "../accounting/generalLedger";
@@ -12,6 +14,8 @@ import type {
   AuditChange,
   AuditEntry,
   Firm,
+  Bom,
+  Godown,
   ID,
   InvoiceSettings,
   ISODate,
@@ -37,6 +41,20 @@ export interface Db {
   customFieldDefs?: CustomFieldDef[];
   /** Logo and signature printed on documents (doc 37, T16); data:image URIs. */
   branding?: { logo: string | null; signature: string | null; version: number };
+  /** TDS and TCS sections master (doc 37, T29); missing = the common sections. */
+  taxSections?: { sections: TaxSection[]; version: number };
+  /** Payroll (doc 37, T48): employees and monthly runs. */
+  employees?: Employee[];
+  payrollRuns?: PayrollRun[];
+  /** Godowns other than the built-in main godown (doc 37, T32). */
+  godowns?: Godown[];
+  /** Bills of materials (doc 37, T40). */
+  boms?: Bom[];
+  /** Optional modules switched on in Settings → Features (doc 37, Phase 3). */
+  firmFeatures?: {
+    features: Partial<Record<string, boolean>>;
+    version: number;
+  };
   /** Credit control (doc 37, T11): what overdue bills do to a new sale. */
   salesControls?: {
     overdueSales: OverdueSalesPolicy;

@@ -36,6 +36,8 @@ export interface Books {
   items: Item[];
   vouchers: Voucher[];
   openingAccounts: OpeningAccount[];
+  /** Optional modules (doc 37, Phase 3), where a rule depends on them. */
+  firmFeatures?: { features: Partial<Record<string, boolean>> };
 }
 
 const names = (books: Books) => ({

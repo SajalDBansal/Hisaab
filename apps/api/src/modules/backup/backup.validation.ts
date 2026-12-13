@@ -216,6 +216,8 @@ function upgradeVersionFour(input: unknown): unknown {
       customFields: [],
       firmBranding: null,
       salesControls: null,
+      firmFeatures: null,
+      firmTaxSections: null,
       firmSecurity: null,
       customRoles: [],
     },
@@ -322,6 +324,64 @@ export function validateExportLinks(payload: FirmExportPayload) {
   const loans = ids(data.loans);
   const salespersons = ids(data.salespersons ?? []);
   const priceLists = ids(data.priceLists ?? []);
+  // Godowns (doc 37, T32): lines, transfers, counts and item minimums point at them.
+  const godowns = ids(data.godowns ?? []);
+  const godown = (id: string | null | undefined) =>
+    reference(id && id !== "main" ? id : null, godowns);
+  for (const item of data.items)
+    for (const key of Object.keys(item.godownLevels ?? {})) godown(key);
+  for (const line of data.voucherLines) godown(line.godownId);
+  // Bills of materials and production (doc 37, T40) name items.
+  const boms = ids(data.boms ?? []);
+  for (const bom of data.boms ?? [])
+    for (const id of [bom.itemId, ...bom.components.map((c) => c.itemId)])
+      reference(id, items);
+  for (const voucher of data.vouchers) {
+    // Job work (doc 37, T41): the party, its order and the items.
+    const jw = voucher.jobWork;
+    if (jw) {
+      reference(jw.partyId, parties);
+      reference(jw.orderId ?? null, vouchers);
+      for (const line of [...jw.lines, ...(jw.output ?? [])])
+        reference(line.itemId, items);
+    }
+    reference(voucher.stockTransfer?.fromJobWorkerId ?? null, parties);
+    reference(voucher.stockTransfer?.toJobWorkerId ?? null, parties);
+    const made = voucher.production;
+    if (made) {
+      reference(made.jobWorkerId ?? null, parties);
+      godown(made.godownId);
+      reference(made.bomId ?? null, boms);
+      for (const id of [made.itemId, ...made.components.map((c) => c.itemId)])
+        reference(id, items);
+    }
+    godown(voucher.inventoryAdjustment?.godownId);
+    const transfer = voucher.stockTransfer;
+    if (!transfer) continue;
+    godown(transfer.fromGodownId);
+    godown(transfer.toGodownId);
+    for (const line of transfer.lines) reference(line.itemId, items);
+  }
+  // Payroll (doc 37, T48): runs point at employees, their journals, cash/bank and accounts.
+  const employees = ids(data.employees ?? []);
+  const payrollAccount = (key?: string) => {
+    if (key?.startsWith("account:"))
+      reference(key.slice(8), ids(data.accounts));
+  };
+  for (const employee of data.employees ?? [])
+    for (const d of employee.deductions) payrollAccount(d.account);
+  for (const run of data.payrollRuns ?? []) {
+    reference(run.journalId, ids(data.vouchers));
+    for (const line of run.lines) {
+      reference(line.employeeId, employees);
+      for (const d of line.deductions) payrollAccount(d.account);
+    }
+    for (const payment of run.payments) {
+      reference(payment.journalId, ids(data.vouchers));
+      reference(payment.ledgerId, ids(data.ledgers));
+      for (const l of payment.lines) reference(l.employeeId, employees);
+    }
+  }
   for (const party of data.parties)
     reference(party.priceListId ?? null, priceLists);
   for (const item of data.items) reference(item.parentId ?? null, items);

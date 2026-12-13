@@ -58,7 +58,9 @@ import {
   useNextNumber,
   useSaleMargin,
   useStockLots,
+  useFeature,
 } from "@/data/queries";
+import { ScanButton } from "@/components/ScanButton";
 import { useDebounced } from "@/data/useDebounced";
 import { useGstMode } from "@/data/gstMode";
 import { useOfflineBooks } from "@/data/useOfflineBooks";
@@ -93,6 +95,8 @@ export function RetailForm() {
   const [lines, setLines] = useState<RetailLine[]>([]);
   const [scan, setScan] = useState("");
   const [scanError, setScanError] = useState("");
+  // Camera scanning (doc 37, T34), only while barcodes are on.
+  const barcodesOn = useFeature("barcodes");
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [paidBy, setPaidBy] = useState<PaidBy>("cash");
@@ -142,10 +146,13 @@ export function RetailForm() {
     );
 
   /** A barcode scanner types the item code and Enter; a name works too when only one matches. */
-  const onScan = () => {
-    const text = scan.trim().toLowerCase();
+  const onScan = (raw = scan) => {
+    const text = raw.trim().toLowerCase();
     if (!text) return;
-    const byCode = sellable.find((r) => r.item.code?.toLowerCase() === text);
+    // An item's barcode (doc 37, T34) or its code.
+    const byCode =
+      sellable.find((r) => r.item.barcode?.toLowerCase() === text) ??
+      sellable.find((r) => r.item.code?.toLowerCase() === text);
     const byName = sellable.filter((r) =>
       r.item.name.toLowerCase().includes(text),
     );
@@ -305,12 +312,13 @@ export function RetailForm() {
               setScan(t);
               setScanError("");
             }}
-            onSubmitEditing={onScan}
+            onSubmitEditing={() => onScan()}
             placeholder="Barcode, code or name, then Enter"
             autoCapitalize="none"
             error={scanError || undefined}
           />
         </View>
+        {barcodesOn ? <ScanButton onScan={(code) => onScan(code)} /> : null}
         <Button label="Items" icon="search" onPress={() => setPicker("item")} />
       </View>
 
@@ -490,6 +498,7 @@ export function RetailForm() {
         options={sellable.map((r) => ({
           id: r.item.id,
           title: r.item.name,
+          keywords: r.item.barcode,
           subtitle:
             r.item.kind === "service"
               ? "Service"

@@ -21,15 +21,23 @@ import {
   purchaseLineCost,
   purchaseLotId,
   selectStockLines,
+  stockJournalLots,
   stockLots,
 } from "../accounting/stockLots";
 import { checkSupplierInvoice } from "../accounting/supplierInvoices";
+import { productionCancelBlocker } from "../accounting/manufacturing";
+import { jobWorkCancelBlocker } from "../accounting/jobWork";
+import { checkLineGodowns, godownsOn } from "../accounting/godowns";
+import { PAYROLL_JOURNAL, payrollJournalOwner } from "../accounting/payroll";
+import { assertSerials, checkLineSerials } from "../accounting/serials";
 import { mixesNonGst, NON_GST_MIX_MESSAGE } from "../accounting/taxType";
 import {
   captureVoucherSnapshot,
   editedVoucherSnapshot,
 } from "../accounting/voucherSnapshot";
 import { addDays, financialYear, formatDate } from "../dates";
+import { tcsFor } from "../accounting/taxSections";
+import { saleTcs } from "./invoices";
 import { formatINR } from "../money";
 import { isStoredQuantity } from "../precision";
 import type {
@@ -119,10 +127,36 @@ function inventoryHistoryBlocker(db: Db, v: Voucher): string | null {
 }
 
 export function cancelBlocker(db: Db, v: Voucher): string | null {
+  // Payroll (doc 37, T48): its journals are cancelled from the run.
+  if (
+    db.payrollRuns?.some(
+      (r) =>
+        (r.status === "posted" && r.journalId === v.id) ||
+        r.payments.some((p) => p.status === "posted" && p.journalId === v.id),
+    )
+  )
+    return PAYROLL_JOURNAL;
   if (v.settlementLocked)
     return "Use a settlement correction or reversal to retain the allocation history.";
   if (v.inventoryAdjustment)
     return "Use the inventory reversal action to retain the stock correction history.";
+  // A stock transfer (doc 37, T32) can go only while its stock is unused where it went.
+  if (v.stockTransfer && v.status === "posted") {
+    try {
+      assertLotsAvailable(
+        db.items,
+        db.vouchers.filter((x) => x.id !== v.id),
+        v.stockTransfer.lines.map((l) => l.lotId),
+      );
+    } catch {
+      return "Stock moved by this transfer is already used in its new godown. Move it back with another transfer instead.";
+    }
+  }
+  // A production (doc 37, T40) can go only while the goods it made are unused.
+  const ordered = jobWorkCancelBlocker(db.vouchers, v);
+  if (ordered) return ordered;
+  const madeUsed = productionCancelBlocker(db.items, db.vouchers, v);
+  if (madeUsed) return madeUsed;
   const adjustmentProblem = inventoryHistoryBlocker(db, v);
   if (adjustmentProblem) return adjustmentProblem;
   const stockProblem = consumedPurchaseBlocker(db, v);
@@ -189,6 +223,8 @@ export function cancelVoucher(
 export function restoreBlocker(db: Db, v: Voucher): string | null {
   if (v.status !== "cancelled")
     return "Only cancelled entries can be restored.";
+  if (payrollJournalOwner(db.payrollRuns, v.id))
+    return "Salary entries come back by posting the payroll run again.";
   if (v.inventoryAdjustment || v.settlementLocked)
     return "This entry is restored through its own correction screen.";
   const restored: Voucher = { ...v, status: "posted" };
@@ -201,6 +237,7 @@ export function restoreBlocker(db: Db, v: Voucher): string | null {
   const lots = (v.lines ?? []).flatMap((l) =>
     l.stockLotId ? [l.stockLotId] : [],
   );
+  lots.push(...stockJournalLots(v));
   if (v.type === "purchase")
     (v.lines ?? []).forEach((_, i) => lots.push(purchaseLotId(v, i)));
   try {
@@ -381,6 +418,7 @@ export function updateInvoice(
           historicalBooks,
           {
             ...l,
+            ...keptGodown(db, l, saved),
             stockLotId,
             bookScope: stockLotId ? l.bookScope : bookScopeOf(v),
           },
@@ -390,6 +428,11 @@ export function updateInvoice(
       date,
       bookScopeOf(v),
     );
+  if (!usesStock)
+    input.lines = input.lines.map((l, index) => ({
+      ...l,
+      ...keptGodown(db, l, v.lines?.[index]),
+    }));
   const { side, lines, charges, billDiscount } = billParts(
     historicalBooks,
     v.type,
@@ -436,7 +479,15 @@ export function updateInvoice(
         ? "With these items this would become a Bill of supply. Cancel this bill and make a new one instead."
         : "With these items this would become a Tax invoice. Cancel this bill and make a new one instead.",
     );
-  const amount = calcInvoice({ lines, charges, interState }).grandTotal;
+  const billTotal = calcInvoice({ lines, charges, interState }).grandTotal;
+  // TCS (doc 37, T28): kept at its rate unless the form changes or clears it.
+  const tcs =
+    input.tcs === undefined
+      ? v.tcs
+        ? tcsFor(billTotal, v.tcs)
+        : undefined
+      : saleTcs(db, v.type, input.tcs, billTotal, !!v.retail);
+  const amount = billTotal + (tcs?.amount ?? 0);
   // A retail bill (doc 37, T02) stays paid in full.
   if (v.retail && amount !== settled)
     throw new Error(
@@ -458,6 +509,14 @@ export function updateInvoice(
     [...stockForInvoice(db, input, v.id), { ...v, date, lines }],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  if (usesStock || v.type === "purchase") {
+    const edited = { ...v, date, lines };
+    assertSerials(
+      db.items,
+      [...stockForInvoice(db, input, v.id), edited],
+      edited,
+    );
+  }
   Object.assign(v, {
     date,
     partyId: party.id,
@@ -470,6 +529,7 @@ export function updateInvoice(
     supplierInvoiceNo:
       v.type === "purchase" ? input.supplierInvoiceNo : undefined,
     amount,
+    tcs,
     narration: input.narration,
     salespersonId,
     // A form that doesn't send custom values leaves them as they were.
@@ -558,6 +618,10 @@ export function createNote(
       : undefined;
     lines.push({
       ...row.line,
+      // The godown it comes back into (credit) or leaves from (debit), doc 37 T32.
+      godownId: r.godownId ?? row.line.godownId,
+      // The units coming back or going back (doc 37, T33), not the bill's.
+      serials: r.serials,
       qty: r.qty,
       stockLotId:
         row.line.stockLotId ??
@@ -579,6 +643,22 @@ export function createNote(
   if (!lines.length)
     throw new Error("Enter how many came back for at least one item.");
   checkInvoiceNumbers(lines);
+  lines.splice(
+    0,
+    lines.length,
+    ...checkLineSerials(
+      db,
+      checkLineGodowns(
+        db,
+        lines,
+        type === "credit-note",
+        // The bill's own godowns stay allowed with the module off.
+        bill.lines ?? [],
+      ),
+      true,
+      bill.lines ?? [],
+    ),
+  );
 
   const amount = calcInvoice({
     lines,
@@ -615,7 +695,24 @@ export function createNote(
     [...db.vouchers, note],
     lines.flatMap((l) => (l.stockLotId ? [l.stockLotId] : [])),
   );
+  assertSerials(db.items, [...db.vouchers, note], note);
   db.vouchers.push(note);
   logAudit(db, "created", note);
   return note;
+}
+
+/**
+ * The godown of an edited row (doc 37, T32): as sent while the module is on;
+ * with it off the row keeps its saved godown while it is the same item, so an
+ * edit never moves stock back to the main godown unseen.
+ */
+function keptGodown(
+  db: Db,
+  line: InvoiceLine,
+  saved: InvoiceLine | undefined,
+): Pick<InvoiceLine, "godownId"> {
+  if (godownsOn(db) || line.godownId) return { godownId: line.godownId };
+  return saved?.itemId === line.itemId && saved.godownId
+    ? { godownId: saved.godownId }
+    : {};
 }

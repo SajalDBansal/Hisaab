@@ -21,6 +21,7 @@ import {
 } from "@/components";
 import { accountHref, drCr } from "@/data/labels";
 import { useChart } from "@/data/queries";
+import { usePayrollOn } from "@/data/payrollHooks";
 import { useVoucherPages } from "@/data/pagedQueries";
 import { space } from "@/theme";
 
@@ -28,6 +29,7 @@ import { space } from "@/theme";
 export default function AccountingWorkspace() {
   const [tab, setTab] = useState<"ledgers" | "journals">("ledgers");
   const chart = useChart();
+  const payroll = usePayrollOn();
   const [scope] = useReportScope();
   const journals = useVoucherPages(
     { types: "journal", scope },
@@ -56,6 +58,13 @@ export default function AccountingWorkspace() {
           icon="edit-3"
           onPress={() => router.push("/journal/new")}
         />
+        {payroll ? (
+          <Button
+            label="Payroll"
+            icon="users"
+            onPress={() => router.push("/payroll")}
+          />
+        ) : null}
         <Button
           label="Customer"
           icon="user-plus"

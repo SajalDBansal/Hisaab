@@ -3,6 +3,7 @@ import { VoucherAttachments } from "@/documents/VoucherAttachments";
 import { View } from "react-native";
 import { formatDate, formatINR } from "@repo/core";
 import {
+  Button,
   Card,
   EmptyState,
   Header,
@@ -56,6 +57,13 @@ export default function LedgerScreen() {
                 strong
               />
             </Card>
+            {ledger?.kind === "bank" ? (
+              <Button
+                label="Cheque layout"
+                icon="edit-3"
+                onPress={() => router.push(`/ledger/cheque/${id}`)}
+              />
+            ) : null}
 
             {rows.length === 0 ? (
               <EmptyState icon="list" title="No entries yet" />

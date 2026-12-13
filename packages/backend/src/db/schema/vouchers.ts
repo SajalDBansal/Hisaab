@@ -5,6 +5,9 @@ import type {
   DeliverySnapshot,
   InventoryAdjustment,
   ReturnAmounts,
+  StockTransfer,
+  Production,
+  JobWork,
   VoucherSnapshot,
 } from "@repo/core";
 import {
@@ -28,7 +31,7 @@ import { organization } from "./auth";
 import { moment, paise, percent, primaryId, quantity, stamps } from "./columns";
 import { ledgers, parties, items, taxType, bookScope } from "./masters";
 import { openingBills } from "./importOpening";
-import { salespersons } from "./catalog";
+import { godowns, salespersons } from "./catalog";
 
 export const voucherType = pgEnum("voucher_type", [
   "sale",
@@ -111,6 +114,12 @@ export const vouchers = pgTable(
     inventoryAdjustment: jsonb(
       "inventory_adjustment",
     ).$type<InventoryAdjustment>(),
+    // Stock transfers between godowns (doc 37, T32): lots moved, no postings.
+    stockTransfer: jsonb("stock_transfer").$type<StockTransfer>(),
+    // Production (doc 37, T40): components into a finished lot, no postings.
+    production: jsonb("production").$type<Production>(),
+    // Job work orders and material entries (doc 37, T41); no postings.
+    jobWork: jsonb("job_work").$type<JobWork>(),
     delivery: jsonb("delivery").$type<DeliverySnapshot>(),
     commission: jsonb("commission").$type<CommissionSnapshot>(),
     // Custom field values by field key (doc 37, T07); null when none.
@@ -167,6 +176,10 @@ export const vouchers = pgTable(
     tdsSection: text("tds_section"),
     tdsRate: percent("tds_rate"),
     tdsAmount: paise("tds_amount"),
+    // Sales only: TCS collected after GST (doc 37, T28)
+    tcsSection: text("tcs_section"),
+    tcsRate: percent("tcs_rate"),
+    tcsAmount: paise("tcs_amount"),
     // Subtotal discount (doc 37, T09): the percentage as entered and the amount given;
     // each line holds its share in voucher_lines.bill_discount.
     billDiscountPercent: percent("bill_discount_percent"),
@@ -233,6 +246,12 @@ export const voucherLines = pgTable(
     // Purchases: batch bought and its expiry, carried by the stock lot (doc 37, T38).
     batchNumber: text("batch_number"),
     expiryDate: date("expiry_date", { mode: "string" }),
+    // Godown the goods come from or go into (doc 37, T32); null = main godown.
+    godownId: uuid("godown_id").references(() => godowns.id, {
+      onDelete: "restrict",
+    }),
+    // Serial / IMEI numbers of the units on the line (doc 37, T33).
+    serials: text("serials").array(),
   },
   (t) => [
     uniqueIndex("voucher_lines_position_idx").on(t.voucherId, t.position),

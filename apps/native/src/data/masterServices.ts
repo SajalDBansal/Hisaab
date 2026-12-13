@@ -104,6 +104,12 @@ export function masterServices(client: Client) {
     } satisfies Services["itemService"],
     ledgerService: {
       create: (input) => request("/ledgers", c.LedgerRow, { body: input }),
+      saveChequeLayout: (id, layout, version?: number) =>
+        request(`/ledgers/${id}/cheque-layout`, c.LedgerRow, {
+          method: "PUT",
+          body: { layout },
+          headers: matchVersion(version),
+        }),
       listCashAndBank: async () =>
         (await request("/ledgers", z.array(c.LedgerRow))).map((ledger) => ({
           ledger,

@@ -5,6 +5,7 @@
 import type { Bill } from "./accounting/bills";
 import { checkMsme } from "./businessProfile";
 import { formatINR } from "./money";
+import { cleanBarcode } from "./print/barcode";
 import { stateFromGstin } from "./states";
 import type {
   GstMode,
@@ -224,6 +225,7 @@ export type ItemErrors = Partial<
     | "reorderLevel"
     | "maxStock"
     | "tags"
+    | "barcode"
     | "openingStock",
     string
   >
@@ -250,6 +252,16 @@ export function checkItem(
     e.name = "An item with this name already exists.";
   if (i.code && rest.some((o) => o.code.toLowerCase() === i.code.toLowerCase()))
     e.code = "This code is already used.";
+  // Barcodes (doc 37, T34): a valid code, on one item only.
+  if (i.barcode) {
+    try {
+      cleanBarcode(i.barcode);
+      if (rest.some((o) => o.barcode === i.barcode!.trim()))
+        e.barcode = "This barcode is on another item.";
+    } catch (error) {
+      e.barcode = (error as Error).message;
+    }
+  }
   // HSN is needed on regular GST bills; non-GST goods (petrol, liquor …),
   // composition firms and firms without GST may leave it empty
   const hsnRequired = mode === "regular" && i.taxType !== "nongst";

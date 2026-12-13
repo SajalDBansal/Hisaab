@@ -15,6 +15,7 @@ import { buildReport, type ReportRequest } from "../reporting";
 import { clone, delay, getDb } from "./client";
 import { scopeBooks } from "../accounting/bookScope";
 import { roleFlag } from "../roles";
+import { can, canSeeCosts } from "../permissions";
 
 export const reportService = {
   async exportReport(request: ReportRequest) {
@@ -23,7 +24,13 @@ export const reportService = {
     const role =
       db.team.find((m) => m.id === db.currentUserId)?.role ?? "owner";
     return buildReport(
-      { ...db, auditOrigin: roleFlag(role, "viewAudit") },
+      {
+        ...db,
+        auditOrigin: roleFlag(role, "viewAudit"),
+        costs: canSeeCosts(role),
+        // Salaries only for the accounts right (doc 37, T48).
+        payrollRuns: can(role, "accounts") ? (db.payrollRuns ?? []) : undefined,
+      },
       request,
     );
   },

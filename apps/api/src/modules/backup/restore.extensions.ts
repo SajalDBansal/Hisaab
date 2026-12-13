@@ -111,6 +111,43 @@ export function remapExtendedBooks(
       movement.itemId = ids.id(movement.itemId);
       if (movement.reversesId)
         movement.reversesId = ids.id(movement.reversesId);
+      if (movement.godownId) movement.godownId = ids.id(movement.godownId);
+    }
+    // Job work orders and entries (doc 37, T41).
+    const jw = voucher.jobWork;
+    if (jw) {
+      jw.partyId = ids.id(jw.partyId);
+      if (jw.orderId) jw.orderId = ids.id(jw.orderId);
+      for (const line of [...jw.lines, ...(jw.output ?? [])])
+        line.itemId = ids.id(line.itemId);
+    }
+    // Production (doc 37, T40) and job work conversions (T41).
+    const made = voucher.production;
+    if (made) {
+      for (const part of made.components) {
+        part.lotId = ids.lot(part.lotId, part.itemId);
+        part.itemId = ids.id(part.itemId);
+      }
+      made.itemId = ids.id(made.itemId);
+      if (made.godownId) made.godownId = ids.id(made.godownId);
+      if (made.jobWorkerId) made.jobWorkerId = ids.id(made.jobWorkerId);
+      if (made.bomId) made.bomId = ids.id(made.bomId);
+    }
+    // Stock transfers between godowns (doc 37, T32).
+    const transfer = voucher.stockTransfer;
+    if (transfer) {
+      if (transfer.fromGodownId)
+        transfer.fromGodownId = ids.id(transfer.fromGodownId);
+      if (transfer.toGodownId)
+        transfer.toGodownId = ids.id(transfer.toGodownId);
+      if (transfer.fromJobWorkerId)
+        transfer.fromJobWorkerId = ids.id(transfer.fromJobWorkerId);
+      if (transfer.toJobWorkerId)
+        transfer.toJobWorkerId = ids.id(transfer.toJobWorkerId);
+      for (const line of transfer.lines) {
+        line.lotId = ids.lot(line.lotId, line.itemId);
+        line.itemId = ids.id(line.itemId);
+      }
     }
   }
   for (const row of data.importedOpeningBalances) {

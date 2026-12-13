@@ -1,5 +1,35 @@
 import { z } from "zod";
+import { chequeLayoutProblems } from "@repo/core";
 import { Id, Paise, requiredText } from "./common";
+
+const Mm = z.number().min(0).max(250);
+const Point = z.object({ x: Mm, y: Mm });
+
+/** Where each field prints on a bank's cheque leaf, in mm (doc 37, T46). */
+export const ChequeLayout = z
+  .strictObject({
+    width: Mm,
+    height: Mm,
+    date: z.strictObject({ ...Point.shape, gap: Mm }),
+    payee: z.strictObject({ ...Point.shape, width: Mm }),
+    words: z.strictObject({ ...Point.shape, width: Mm }),
+    words2: z.strictObject({ ...Point.shape, width: Mm }),
+    figures: z.strictObject(Point.shape),
+    acPayee: z.strictObject({ ...Point.shape, show: z.boolean() }),
+    signature: z.strictObject({ ...Point.shape, show: z.boolean() }),
+    fontSize: z.number().min(6).max(20),
+  })
+  .superRefine((layout, ctx) => {
+    for (const message of chequeLayoutProblems(layout))
+      ctx.addIssue({ code: "custom", message });
+  });
+export type ChequeLayout = z.infer<typeof ChequeLayout>;
+
+/** Save a bank account's cheque layout; null goes back to the standard leaf. */
+export const ChequeLayoutInput = z.strictObject({
+  layout: ChequeLayout.nullable(),
+});
+export type ChequeLayoutInput = z.infer<typeof ChequeLayoutInput>;
 
 export const LedgerKind = z.enum(["cash", "bank"]);
 
@@ -13,6 +43,9 @@ export const LedgerInput = z.object({
 
 export const Ledger = LedgerInput.extend({
   id: Id,
+  chequeLayout: ChequeLayout.nullable()
+    .transform((value) => value ?? undefined)
+    .optional(),
   openingGstBalance: Paise.nullable()
     .transform((value) => value ?? undefined)
     .optional(),

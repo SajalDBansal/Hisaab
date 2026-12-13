@@ -42,6 +42,8 @@ const TOOLS: { label: string; icon: IconName; href: Href }[] = [
     icon: "check-square",
     href: "/reconcile",
   },
+  { label: "Statement", icon: "file-text", href: "/bank-statements" },
+  { label: "Bulk", icon: "grid", href: "/bulk" },
 ];
 
 /** Cash and bank accounts, plus every money-in and money-out voucher. */

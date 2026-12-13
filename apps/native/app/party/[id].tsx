@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import {
+  can,
   canSeeCosts,
   MSME_LABELS,
   MSME_MAX_DAYS,
@@ -319,6 +320,14 @@ function PartyBody({
               params: { partyId: p.id, refund: "1" },
             })
           }
+        />
+      ) : null}
+
+      {can(role, "reports") ? (
+        <Button
+          label="Statement of account"
+          icon="file-text"
+          onPress={() => router.push(`/party/statement/${p.id}`)}
         />
       ) : null}
 

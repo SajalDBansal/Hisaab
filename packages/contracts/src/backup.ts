@@ -32,9 +32,18 @@ import { LoanDirection, LoanStatus, LoanTerms } from "./loans";
 import { ImportApplyResult, ImportKind } from "./imports";
 import { ExtendedBackupData, ExtendedBackupRows } from "./backupExtensions";
 import { OpeningStockLots } from "./items";
-import { InventoryAdjustment } from "./inventory";
+import { ChequeLayout } from "./ledgers";
+import { TaxSection as TaxSectionSchema } from "./settings";
+import {
+  BomComponent,
+  InventoryAdjustment,
+  JobWork,
+  Production,
+  StockTransfer,
+} from "./inventory";
 import { DeliverySnapshot, CommissionSnapshot } from "./associates";
 import { RoleRights } from "./roles";
+import { DeductionHead, PayHead, PayrollLine, PayrollPayment } from "./payroll";
 import {
   CustomFieldDefinition,
   CustomFieldEntity,
@@ -116,6 +125,18 @@ export const BackupRows = {
     // data:image URIs, up to about 150 KB each (doc 37, T16)
     logo: z.string().max(200_000).nullable(),
     signature: z.string().max(200_000).nullable(),
+  }),
+  // Optional modules (doc 37, Phase 3): { godowns: true, ... }
+  firmFeatures: z.strictObject({
+    ...firm,
+    ...stamps,
+    features: z.record(z.string(), z.boolean()),
+  }),
+  // TDS and TCS sections master (doc 37, T29)
+  firmTaxSections: z.strictObject({
+    ...firm,
+    ...stamps,
+    sections: z.array(TaxSectionSchema),
   }),
   // Credit control (doc 37, T11)
   salesControls: z.strictObject({
@@ -205,6 +226,65 @@ export const BackupRows = {
       .max(3)
       .nullable()
       .optional(),
+    // Minimum stock per godown (doc 37, T32); older version 5 files have none.
+    godownLevels: z.record(Text, Quantity).nullable().optional(),
+    // Serial numbers (doc 37, T33); older files have none.
+    trackSerials: z.boolean().default(false),
+    // Barcode (doc 37, T34); older version 5 files have none.
+    barcode: Text.nullable().optional(),
+  }),
+  // Payroll (doc 37, T48): employees and monthly runs.
+  employees: z.strictObject({
+    ...row,
+    ...stamps,
+    name: Text,
+    code: Text.nullable(),
+    designation: Text.nullable(),
+    phone: Text.nullable(),
+    pan: Text.nullable(),
+    joiningDate: IsoDate,
+    leavingDate: IsoDate.nullable(),
+    bankName: Text.nullable(),
+    bankAccount: Text.nullable(),
+    ifsc: Text.nullable(),
+    active: z.boolean(),
+    earnings: z.array(PayHead),
+    deductions: z.array(DeductionHead),
+  }),
+  payrollRuns: z.strictObject({
+    ...row,
+    ...stamps,
+    month: Text,
+    date: IsoDate,
+    status: z.enum(["draft", "posted", "cancelled"]),
+    note: Text.nullable(),
+    lines: z.array(PayrollLine),
+    payments: z.array(PayrollPayment),
+    gross: Paise,
+    deductions: Paise,
+    net: Paise,
+    journalId: Id.nullable(),
+    cancelReason: Text.nullable(),
+    postedAt: IsoDateTime.nullable(),
+    cancelledAt: IsoDateTime.nullable(),
+  }),
+  // Godowns (doc 37, T32); the main godown is built in and never stored.
+  godowns: z.strictObject({
+    ...row,
+    ...stamps,
+    name: Text,
+    address: Text.nullable(),
+    active: z.boolean(),
+  }),
+  // Bills of materials (doc 37, T40).
+  boms: z.strictObject({
+    ...row,
+    ...stamps,
+    itemId: Id,
+    outputQty: Quantity,
+    components: z.array(BomComponent.strict()),
+    note: Text.nullable(),
+    active: z.boolean(),
   }),
   units: z.strictObject({
     ...firm,
@@ -221,6 +301,8 @@ export const BackupRows = {
     shortName: Text,
     openingBalance: Paise,
     openingGstBalance: Paise.nullable(),
+    // Cheque layout (doc 37, T46); older exports have none.
+    chequeLayout: ChequeLayout.nullable().optional(),
     deletedAt: IsoDateTime.nullable(),
   }),
   openingAccounts: z.strictObject({
@@ -282,6 +364,10 @@ export const BackupRows = {
     tdsSection: Text.nullable(),
     tdsRate: Percentage.nullable(),
     tdsAmount: Paise,
+    // TCS on sales (doc 37, T28); older exports have none.
+    tcsSection: Text.nullable().optional(),
+    tcsRate: Percentage.nullable().optional(),
+    tcsAmount: Paise.optional(),
     createdBy: Id.nullable(),
     inventoryAdjustment: InventoryAdjustment.nullable(),
     delivery: DeliverySnapshot.strict().nullable(),
@@ -300,6 +386,12 @@ export const BackupRows = {
     challanStock: z.boolean().nullable().default(null),
     // Salesperson (doc 37, T10); older version 5 files have none.
     salespersonId: Id.nullable().optional(),
+    // Stock transfers between godowns (doc 37, T32); older files have none.
+    stockTransfer: StockTransfer.strict().nullable().optional(),
+    // Production (doc 37, T40); older files have none.
+    production: Production.strict().nullable().optional(),
+    // Job work (doc 37, T41); older files have none.
+    jobWork: JobWork.strict().nullable().optional(),
   }),
   voucherLines: z.strictObject({
     ...entry,
@@ -323,6 +415,10 @@ export const BackupRows = {
     // Purchase batch and expiry (doc 37, T38); older files have none.
     batchNumber: Text.nullable().default(null),
     expiryDate: IsoDate.nullable().default(null),
+    // Godown of the line (doc 37, T32); older files have none.
+    godownId: Id.nullable().optional(),
+    // Serial numbers on the line (doc 37, T33); older files have none.
+    serials: z.array(Text).nullable().optional(),
   }),
   voucherCharges: z.strictObject({
     ...entry,
@@ -589,6 +685,10 @@ export const FirmExportData = z.strictObject({
   firmBranding: BackupRows.firmBranding.nullable(),
   // Optional: version 5 files made before credit control have none (default "warn").
   salesControls: BackupRows.salesControls.nullable().optional(),
+  // Optional: version 5 files made before Features have none (all modules off).
+  firmFeatures: BackupRows.firmFeatures.nullable().optional(),
+  // Optional: files made before the tax sections master have none (common sections).
+  firmTaxSections: BackupRows.firmTaxSections.nullable().optional(),
   // Optional: version 5 files made before firm security have none (nothing required).
   firmSecurity: BackupRows.firmSecurity.nullable().optional(),
   parties: rows(BackupRows.parties),
@@ -624,6 +724,13 @@ export const FirmExportData = z.strictObject({
   salespersons: rows(BackupRows.salespersons).optional(),
   // Optional: version 5 files made before price lists have none.
   priceLists: rows(BackupRows.priceLists).optional(),
+  // Optional: version 5 files made before godowns have none (doc 37, T32).
+  godowns: rows(BackupRows.godowns).optional(),
+  // Optional: version 5 files made before payroll have none (doc 37, T48).
+  employees: rows(BackupRows.employees).optional(),
+  payrollRuns: rows(BackupRows.payrollRuns).optional(),
+  // Optional: version 5 files made before manufacturing have none (doc 37, T40).
+  boms: rows(BackupRows.boms).optional(),
 });
 export type FirmExportData = z.infer<typeof FirmExportData>;
 
@@ -696,6 +803,8 @@ const LegacyDataV4 = FirmExportData.extend({
   firmBranding: true,
   customRoles: true,
   salesControls: true,
+  firmFeatures: true,
+  firmTaxSections: true,
   firmSecurity: true,
   approvalControls: true,
   recurringSchedules: true,

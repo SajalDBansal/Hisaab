@@ -20,6 +20,8 @@ export interface PickerOption {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
+  /** Also searched, not shown (e.g. an item's barcode, doc 37 T34). */
+  keywords?: string;
 }
 
 /**
@@ -54,7 +56,9 @@ export function PickerSheet({
     const q = query.trim().toLowerCase();
     if (!q) return options;
     return options.filter((o) =>
-      `${o.title} ${o.subtitle ?? ""}`.toLowerCase().includes(q),
+      `${o.title} ${o.subtitle ?? ""} ${o.keywords ?? ""}`
+        .toLowerCase()
+        .includes(q),
     );
   }, [options, query]);
 
@@ -124,7 +128,13 @@ export function PickerSheet({
               message="Try a shorter search."
             />
           }
-          renderItem={({ item, index }: { item: PickerOption; index: number }) => (
+          renderItem={({
+            item,
+            index,
+          }: {
+            item: PickerOption;
+            index: number;
+          }) => (
             <ListRow
               title={item.title}
               subtitle={item.subtitle}

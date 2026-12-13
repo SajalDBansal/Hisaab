@@ -25,6 +25,8 @@ export const backupTables = {
   reminderSettings: schema.reminderSettings,
   firmBranding: schema.firmBranding,
   salesControls: schema.salesControls,
+  firmFeatures: schema.firmFeatures,
+  firmTaxSections: schema.firmTaxSections,
   firmSecurity: schema.firmSecurity,
   approvalControls: schema.approvalControls,
   parties: schema.parties,
@@ -75,6 +77,10 @@ export const backupTables = {
   pendingEntries: schema.pendingEntries,
   salespersons: schema.salespersons,
   priceLists: schema.priceLists,
+  godowns: schema.godowns,
+  employees: schema.employees,
+  payrollRuns: schema.payrollRuns,
+  boms: schema.boms,
 } satisfies Record<TableName, unknown>;
 const tables = backupTables;
 
@@ -92,6 +98,14 @@ const excludedTables = new Set([
   "operation_receipts",
   // Installation cleanup belongs only in full database backups, never a cloned firm's export.
   "document_cleanup",
+  // Import logs are receipts of a run (doc 37, T44/T68): the entries they made are
+  // exported with their own history, and a restored firm's new ids would orphan them.
+  "entry_import_batches",
+  "entry_import_rows",
+  // Statement lines are a copy of the bank's own file (doc 37, T45); what matching
+  // decided is exported as each entry's bank date. Re-upload after a restore.
+  "bank_statements",
+  "bank_statement_lines",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 
@@ -249,6 +263,8 @@ export async function readFirmExport(db: Reader, firmId: string) {
       "reminderSettings",
       "firmBranding",
       "salesControls",
+      "firmFeatures",
+      "firmTaxSections",
       "firmSecurity",
       "approvalControls",
       "bookControls",

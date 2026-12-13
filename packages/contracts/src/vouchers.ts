@@ -17,7 +17,12 @@ import { Item, TaxType, Unit, BookScope } from "./items";
 import { Firm } from "./firms";
 import { Party } from "./parties";
 import { GstMode, InvoiceSettings, PrintLayout } from "./settings";
-import { InventoryAdjustment } from "./inventory";
+import {
+  InventoryAdjustment,
+  JobWork,
+  Production,
+  StockTransfer,
+} from "./inventory";
 import {
   DeliverySnapshot,
   CommissionSnapshot,
@@ -91,6 +96,10 @@ const InputInvoiceLine = z
     // Purchases of goods: batch bought and its expiry (doc 37, T38).
     batchNumber: z.string().trim().max(40).optional(),
     expiryDate: IsoDate.optional(),
+    // Godown the goods come from or go into (doc 37, T32); missing = main.
+    godownId: Id.optional(),
+    // Serial / IMEI numbers of the units on the line (doc 37, T33).
+    serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
     qty: Quantity.positive("Quantity must be more than 0."),
     // Rate per unit, in paise
     rate: Paise.positive("Enter a rate."),
@@ -183,6 +192,13 @@ export const TdsDeduction = z.object({
   amount: NonNegativePaise,
 });
 
+/** TCS collected on a sale (doc 37, T28). */
+export const TcsCollection = z.object({
+  section: z.string().min(1),
+  rate: Percentage,
+  amount: NonNegativePaise,
+});
+
 // ---------------------------------------------------------------------------
 // What the create screens send
 // ---------------------------------------------------------------------------
@@ -206,6 +222,11 @@ export const NewInvoiceInput = z.object({
   narration: z.string().max(500).optional(),
   sourceId: Id.optional(),
   customFields: CustomFieldValues.optional(),
+  /** Sales only, with TCS switched on (doc 37, T28); on an edit, left out keeps it and null clears it. */
+  tcs: z
+    .object({ section: z.string().trim().min(2).max(20), rate: Percentage })
+    .nullable()
+    .optional(),
 });
 
 /** Buyer details printed on a retail bill (doc 37, T02). */
@@ -332,6 +353,11 @@ export const NewNoteInput = z.object({
       z.object({
         index: z.number().int().min(0),
         qty: Quantity.positive("Enter how many came back."),
+        // Credit notes: the godown it comes back into; debit notes: where it leaves
+        // from. Missing = the bill's own godown; "main" = the main godown.
+        godownId: z.union([Id, z.literal("main")]).optional(),
+        // Serial numbers coming back / going back (doc 37, T33).
+        serials: z.array(z.string().trim().min(1).max(40)).max(1000).optional(),
       }),
     )
     .min(1, "Pick at least one item to return.")
@@ -404,6 +430,12 @@ export const Voucher = z.object({
     .array(z.object({ voucherId: z.string().min(1), amount: Paise }))
     .optional(),
   inventoryAdjustment: InventoryAdjustment.optional(),
+  /** Stock transfers between godowns (doc 37, T32). */
+  stockTransfer: StockTransfer.optional(),
+  /** Production (doc 37, T40). */
+  production: Production.optional(),
+  /** Job work (doc 37, T41). */
+  jobWork: JobWork.optional(),
   bookScope: BookScope.optional(),
   id: Id,
   type: VoucherType,
@@ -439,6 +471,7 @@ export const Voucher = z.object({
   allocations: z.array(Allocation).optional(),
   expenseHead: z.string().optional(),
   tds: TdsDeduction.optional(),
+  tcs: TcsCollection.optional(),
   journalLines: z.array(JournalLine).optional(),
   amount: Paise,
   narration: z.string().optional(),

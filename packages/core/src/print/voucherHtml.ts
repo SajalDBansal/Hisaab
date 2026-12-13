@@ -515,15 +515,22 @@ ${showGst ? `<td class="num">${inr(lt.taxable)}</td><td class="num">${gst}</td>`
     ? `<tr><td>Sub total</td><td class="num">${inr(totals.taxable + totals.billDiscount)}</td></tr>
 <tr><td>Discount${v.billDiscount?.percent ? ` (${v.billDiscount.percent}%)` : ""}</td><td class="num">−${inr(totals.billDiscount)}</td></tr>`
     : "";
+  // TCS (doc 37, T28) is income-tax collected after GST, outside the taxable value.
+  const tcs = isSale && v.tcs?.amount ? v.tcs : undefined;
+  const grandTotal = totals.grandTotal + (tcs?.amount ?? 0);
+  const tcsRows = tcs
+    ? `<tr><td>Bill total</td><td class="num">${inr(totals.grandTotal)}</td></tr><tr><td>TCS u/s ${esc(tcs.section)} @ ${tcs.rate}%</td><td class="num">${inr(tcs.amount)}</td></tr>`
+    : "";
   const totalsTable = `<table class="totals">
 ${discountRows}
 <tr><td>${showGst ? "Taxable value" : totals.billDiscount ? "After discount" : "Sub total"}</td><td class="num">${inr(totals.taxable)}</td></tr>
 ${totals.tax ? taxRows : ""}
 ${totals.roundOff ? `<tr><td>Round off</td><td class="num">${inr(totals.roundOff)}</td></tr>` : ""}
-<tr class="grand"><td>Total</td><td class="num">${inr(totals.grandTotal)}</td></tr>
+${tcsRows}
+<tr class="grand"><td>Total</td><td class="num">${inr(grandTotal)}</td></tr>
 </table>
 ${paidRows}
-<div class="small" style="margin-top:4px"><b>${esc(amountInWords(totals.grandTotal))}</b></div>`;
+<div class="small" style="margin-top:4px"><b>${esc(amountInWords(grandTotal))}</b></div>`;
 
   // Tax breakup by rate (not on compact)
   const rates = totals.byRate.filter((r) => r.rate > 0);
@@ -630,7 +637,7 @@ function moneyHtml(input: PrintInput, title: string): string {
     )
     .join("");
   const tds = v.tds
-    ? `<tr><td>TDS ${esc(v.tds.section)} @ ${v.tds.rate}% kept back</td><td class="num">${inr(v.tds.amount)}</td></tr>`
+    ? `<tr><td>TDS ${esc(v.tds.section)} @ ${v.tds.rate}% ${isReceipt ? "deducted by the customer" : "kept back"}</td><td class="num">${inr(v.tds.amount)}</td></tr>`
     : "";
   return `<div class="sheet">
 <div class="sec box">${firmBlock(firm, compact, input.branding?.logo)}</div>

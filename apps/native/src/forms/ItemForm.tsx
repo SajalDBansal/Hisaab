@@ -49,6 +49,10 @@ import {
   useUnits,
 } from "@/data/queries";
 import { AddUnitSheet } from "./AddUnitSheet";
+import { useGodowns } from "@/data/godownHooks";
+import { useFeature } from "@/data/queries";
+import { godownChoices, nextInternalBarcode } from "@repo/core";
+import { ScanButton } from "@/components/ScanButton";
 import { useGstMode } from "@/data/gstMode";
 import { colors, space } from "@/theme";
 import { ItemInput as ItemInputSchema } from "@repo/contracts";
@@ -144,6 +148,27 @@ export function ItemForm({
   );
   const [reorder, setReorder] = useState(String(item?.reorderLevel || ""));
   const [maxText, setMaxText] = useState(String(item?.maxStock ?? ""));
+  // Minimum per godown (doc 37, T32), only while the godowns module is on.
+  const godownsOn = useFeature("godowns");
+  // Serial numbers (doc 37, T33).
+  const serialsOn = useFeature("serials");
+  const [trackSerials, setTrackSerials] = useState(!!item?.trackSerials);
+  // Barcode (doc 37, T34), only while the barcodes module is on.
+  const barcodesOn = useFeature("barcodes");
+  const [barcode, setBarcode] = useState(item?.barcode ?? "");
+  const godowns = useGodowns();
+  const [levels, setLevels] = useState<Record<string, string>>(
+    Object.fromEntries(
+      Object.entries(item?.godownLevels ?? {}).map(([k, v]) => [k, String(v)]),
+    ),
+  );
+  const godownLevels = godownsOn
+    ? Object.fromEntries(
+        Object.entries(levels)
+          .map(([k, v]) => [k, Number(v || "0")] as const)
+          .filter(([, v]) => v > 0),
+      )
+    : item?.godownLevels;
   // Item master extras (doc 37, T39)
   const [service, setService] = useState(item?.kind === "service");
   const [notForSale, setNotForSale] = useState(!!item?.notForSale);
@@ -190,6 +215,17 @@ export function ItemForm({
       .map((t) => t.trim())
       .filter(Boolean),
     ...(item?.batch && !service ? { batch: item.batch } : {}),
+    ...(!service && godownLevels && Object.keys(godownLevels).length
+      ? { godownLevels }
+      : {}),
+    // Sent outright while the module is on, so unticking switches it off.
+    ...(serialsOn
+      ? { trackSerials: !service && trackSerials }
+      : item?.trackSerials
+        ? { trackSerials: true }
+        : {}),
+    // Sent only while the module is on; otherwise the saved barcode is kept.
+    ...(barcodesOn ? { barcode: barcode.trim() } : {}),
     customFields: customValues,
   };
   const errors = checkItem(input, others, item?.id, gst.mode);
@@ -321,6 +357,36 @@ export function ItemForm({
           />
         ) : null}
       </View>
+
+      {barcodesOn ? (
+        <View
+          style={{
+            flexDirection: "row",
+            gap: space.sm,
+            alignItems: "flex-end",
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <TextField
+              label="Barcode"
+              value={barcode}
+              onChangeText={setBarcode}
+              placeholder="Scan, type, or generate"
+              autoCapitalize="none"
+              mono
+              error={err("barcode")}
+            />
+          </View>
+          <ScanButton onScan={setBarcode} />
+          <Button
+            label="Generate"
+            size="sm"
+            onPress={() =>
+              setBarcode(nextInternalBarcode(others.map((o) => o.barcode)))
+            }
+          />
+        </View>
+      ) : null}
 
       <View style={{ gap: space.sm }}>
         <Txt variant="label" tone="charcoal">
@@ -654,6 +720,37 @@ export function ItemForm({
             Below the minimum the item shows as low stock; above the maximum, as
             over-stocked.
           </Txt>
+          {serialsOn ? (
+            <Checkbox
+              label="Track serial / IMEI numbers"
+              note="Each unit gets its own number on purchases; sales and returns pick them."
+              checked={trackSerials}
+              onChange={setTrackSerials}
+            />
+          ) : null}
+          {godownsOn ? (
+            <View style={{ gap: space.sm }}>
+              <Txt variant="label" tone="charcoal">
+                Minimum in each godown
+              </Txt>
+              {godownChoices(godowns.data).map((g) => (
+                <TextField
+                  key={g.id}
+                  label={`${g.name} (${unit})`}
+                  value={levels[g.id] ?? ""}
+                  onChangeText={(t) =>
+                    setLevels((all) => ({ ...all, [g.id]: digitsOnly(t) }))
+                  }
+                  keyboardType="number-pad"
+                  placeholder="None"
+                />
+              ))}
+              <Txt variant="caption" tone="body">
+                Godown stock shows the item as low in a godown below its minimum
+                there.
+              </Txt>
+            </View>
+          ) : null}
           {item && used ? (
             <Txt variant="caption" tone="body">
               Opening stock is locked because this item has entries.
