@@ -28,6 +28,7 @@ import {
 import {
   AmountField,
   Button,
+  Checkbox,
   Card,
   Chip,
   FooterBar,
@@ -113,6 +114,12 @@ export function PartyForm({
   );
   const [udyam, setUdyam] = useState(party?.udyamNumber ?? "");
   const [pickState, setPickState] = useState(false);
+  // For emailed bills and reminders (doc 37, T14).
+  const [email, setEmail] = useState(party?.email ?? "");
+  // Automatic payment reminders (T64); off = never sent to this party.
+  const [autoReminders, setAutoReminders] = useState(
+    party?.autoReminders !== false,
+  );
   // Price list (doc 37, T36): "" = the firm default for this side.
   const priceLists = usePriceLists();
   const [priceListId, setPriceListId] = useState(party?.priceListId ?? "");
@@ -140,6 +147,8 @@ export function PartyForm({
     type,
     name,
     phone,
+    email: email.trim(),
+    ...(type === "customer" ? { autoReminders } : {}),
     gstin: gstin || undefined,
     stateCode: effectiveState,
     city,
@@ -246,6 +255,23 @@ export function PartyForm({
         placeholder="For WhatsApp reminders"
         error={err("phone")}
       />
+      <TextField
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        placeholder="For emailed bills and reminders"
+        error={err("email")}
+      />
+      {type === "customer" ? (
+        <Checkbox
+          label="Send automatic payment reminders"
+          note="When reminders by email are on in Settings → Reminders."
+          checked={autoReminders}
+          onChange={setAutoReminders}
+        />
+      ) : null}
 
       <View style={{ gap: space.sm }}>
         {gst.on ? (

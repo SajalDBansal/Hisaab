@@ -171,6 +171,10 @@ export interface Party {
   udyamNumber?: string;
   /** Price list for this party's bills (doc 37, T36); missing = the firm default. */
   priceListId?: ID;
+  /** For emailed bills and reminders (doc 37, T14). */
+  email?: string;
+  /** false = never send this party automatic reminders (T64). */
+  autoReminders?: boolean;
 }
 
 /** What the party form sends when adding or editing a party. */
@@ -1036,6 +1040,10 @@ export interface ReminderSettings {
   repeatEvery: number;
   /** Skip customers who owe less than this. */
   minAmount: Paise;
+  /** Email channel (doc 37, T64): email due reminders automatically. */
+  emailEnabled?: boolean;
+  /** Attach the statement of account to emailed reminders. */
+  attachStatement?: boolean;
 }
 
 /** Details asked when adding another firm (business) to the app. */

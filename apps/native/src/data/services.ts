@@ -1,5 +1,6 @@
 import * as demo from "@repo/core";
 import { demoCashForecastService } from "./cashForecastService";
+import { demoMailService, type MailService } from "./mailServices";
 import {
   demoEntryNotices,
   demoRecurringService,
@@ -39,6 +40,8 @@ import type {
 
 export const demoServices = {
   cashForecastService: demoCashForecastService,
+  // Email needs a saved firm's mailbox (doc 37, T14); the demo shows the screens.
+  mailService: demoMailService as MailService,
   // Recurring entries and approvals (doc 37, T03/T06), on the in-memory books.
   recurringService: demoRecurringService as RecurringService,
   // Bulk entries and imports (doc 37, T44/T68), on the in-memory books.

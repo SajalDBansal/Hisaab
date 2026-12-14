@@ -12,7 +12,12 @@ export function createJobWorkers(
     new Worker(
       queue,
       async (job: Job<JobData[typeof queue]>) =>
-        handleJob(queue, job.data, ctx),
+        handleJob(
+          queue,
+          job.data,
+          ctx,
+          job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+        ),
       {
         connection,
         prefix,

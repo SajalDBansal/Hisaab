@@ -8,6 +8,7 @@ import { schema, type Db } from "@repo/backend/db/client";
 import type { RedisClient } from "@repo/backend/lib/redis";
 import { notificationsRepo } from "@repo/backend/modules/notifications/notifications.repo";
 import type { JobQueueClient, ReminderJob } from "@repo/backend/jobs/queues";
+import { queueReminderEmails } from "@repo/backend/modules/mail/mail.service";
 
 const SCAN_TTL_SECONDS = 2 * 24 * 60 * 60;
 
@@ -111,5 +112,18 @@ export async function runReminders(
     "EX",
     SCAN_TTL_SECONDS,
   );
-  return { prepared: scan.due.length, delivered: 0, mode: scan.mode };
+  // Email channel (doc 37, T64): queue today's reminders, once per party per day.
+  const [settings] = await ctx.db
+    .select({ email: schema.reminderSettings.emailEnabled })
+    .from(schema.reminderSettings)
+    .where(eq(schema.reminderSettings.firmId, job.firmId));
+  const emailed = settings?.email
+    ? await queueReminderEmails(ctx.db, ctx.jobs, job.firmId, scan.due, asOf)
+    : { queued: 0, skipped: 0 };
+  return {
+    prepared: scan.due.length,
+    delivered: 0,
+    mode: scan.mode,
+    emailed: emailed.queued,
+  };
 }

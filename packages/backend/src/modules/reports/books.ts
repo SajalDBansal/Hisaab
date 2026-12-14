@@ -1,5 +1,6 @@
 import {
   firmStatutory,
+  partyContact,
   partyMsme,
   partyPricing,
 } from "../../lib/business-profile";
@@ -303,6 +304,7 @@ async function readReportBooks(
       customFields: undef(row.customFields),
       ...partyMsme(row),
       ...partyPricing(row),
+      ...partyContact(row),
     })),
     items: itemRows.map((row) => ({
       id: row.id,

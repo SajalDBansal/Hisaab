@@ -31,6 +31,15 @@ export function firmStatutory(p: StatutoryColumns): FirmStatutory {
 export const partyPricing = (r: { priceListId: string | null }) =>
   r.priceListId ? { priceListId: r.priceListId } : {};
 
+/** A party's email and reminder opt-out (doc 37, T14/T64), absent when unset. */
+export const partyContact = (r: {
+  email: string | null;
+  autoReminders: boolean;
+}) => ({
+  ...(r.email ? { email: r.email } : {}),
+  ...(r.autoReminders ? {} : { autoReminders: false as const }),
+});
+
 export function partyMsme(r: {
   msmeType: MsmeType | null;
   udyamNumber: string | null;

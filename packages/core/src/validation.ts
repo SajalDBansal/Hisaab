@@ -161,6 +161,7 @@ export type PartyErrors = Partial<
   Record<
     | "name"
     | "phone"
+    | "email"
     | "gstin"
     | "stateCode"
     | "creditDays"
@@ -186,6 +187,8 @@ export function checkParty(
   const digits = p.phone.replace(/\D/g, "");
   if (p.phone && digits.length !== 10)
     e.phone = "Enter a 10-digit mobile number.";
+  if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email.trim()))
+    e.email = "Enter a valid email.";
   if (p.gstin) {
     if (gstinProblem(p.gstin)) e.gstin = gstinProblem(p.gstin)!;
     else if (!stateFromGstin(p.gstin))
