@@ -61,7 +61,10 @@ export function PartyForm({
   type: initialType = "customer",
   typeLocked,
   pick,
+  initial,
 }: {
+  /** A new party's name and GSTIN, e.g. read from a scanned bill (doc 37, T69). */
+  initial?: { name?: string; gstin?: string };
   /** Editing this party; leave out to add a new one. */
   party?: Party;
   type?: PartyType;
@@ -78,10 +81,14 @@ export function PartyForm({
   const gst = useGstMode();
 
   const [type, setType] = useState<PartyType>(party?.type ?? initialType);
-  const [name, setName] = useState(party?.name ?? "");
+  const [name, setName] = useState(party?.name ?? initial?.name ?? "");
   const [phone, setPhone] = useState(party?.phone ?? "");
-  const [gstin, setGstin] = useState(party?.gstin ?? "");
-  const [stateCode, setStateCode] = useState(party?.stateCode ?? "");
+  const [gstin, setGstin] = useState(party?.gstin ?? initial?.gstin ?? "");
+  const [stateCode, setStateCode] = useState(
+    party?.stateCode ??
+      (initial?.gstin ? stateFromGstin(initial.gstin) : undefined) ??
+      "",
+  );
   const [city, setCity] = useState(party?.city ?? "");
   const [creditDays, setCreditDays] = useState(String(party?.creditDays ?? 15));
   const [limitText, setLimitText] = useState(

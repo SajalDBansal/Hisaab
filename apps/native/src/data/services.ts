@@ -14,6 +14,7 @@ import {
   demoBankStatementService,
   type BankStatementService,
 } from "./bankStatementServices";
+import { demoBillScanService } from "./billScanServices";
 import type { LoanService } from "./loanServices";
 import type { InventoryService } from "./inventoryServices";
 import type { AssociateService } from "./associateServices";
@@ -44,6 +45,8 @@ export const demoServices = {
   entryImportService: demoEntryImportService as EntryImportService,
   // Bank statements and matching (doc 37, T45), on the in-memory books.
   bankStatementService: demoBankStatementService as BankStatementService,
+  // AI bill scanning (doc 37, T69): the demo answers with a sample bill.
+  billScanService: demoBillScanService,
   bookControlService: {
     get: signInForBookControls,
     update: signInForBookControls,

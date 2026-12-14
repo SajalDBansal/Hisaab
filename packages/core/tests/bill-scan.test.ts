@@ -11,7 +11,7 @@ import {
 import { gstinCheckOk } from "../src/validation";
 
 const parties = [
-  { id: "s1", name: "Agra Steel Traders", gstin: "09CCCCC2222C1Z6" },
+  { id: "s1", name: "Mathura Oil Mills", gstin: "09AAEFM2210K1ZH" },
   { id: "s2", name: "Mehta & Sons Pvt. Ltd.", gstin: null },
 ];
 const items: ScanItem[] = [
@@ -50,11 +50,11 @@ describe("AI bill scanning (doc 37, T69)", () => {
   });
 
   test("the sample bill matches the demo supplier and items, and its totals agree", () => {
-    expect(gstinCheckOk("09CCCCC2222C1Z6")).toBe(true);
+    expect(gstinCheckOk("09AAEFM2210K1ZH")).toBe(true);
     const r = reviewBillScan(SAMPLE_BILL_SCAN, ctx);
     expect(r.supplier).toMatchObject({ partyId: "s1", matchedBy: "gstin" });
     expect(r.date).toBe("2026-12-02");
-    expect(r.supplierInvoiceNo).toBe("AST/2026/0418");
+    expect(r.supplierInvoiceNo).toBe("MOM/2026/0418");
     expect(r.interState).toBe(false);
     expect(r.lines.map((l) => [l.itemId, l.matchedBy])).toEqual([
       ["i1", "code"],
@@ -76,7 +76,7 @@ describe("AI bill scanning (doc 37, T69)", () => {
   });
 
   test("a wrong GSTIN is flagged and never used to match", () => {
-    const r = reviewBillScan(bill({ supplierGstin: "09CCCCC2222C1Z7" }), ctx);
+    const r = reviewBillScan(bill({ supplierGstin: "09AAEFM2210K1ZJ" }), ctx);
     expect(fields(r)).toContain("supplier.gstin");
     // Falls back to the name, which has the right GSTIN in the books.
     expect(r.supplier.partyId).toBe("s1");
@@ -89,7 +89,7 @@ describe("AI bill scanning (doc 37, T69)", () => {
     expect(r.supplier.partyId).toBeUndefined();
     expect(r.interState).toBe(true);
     expect(r.warnings.find((w) => w.field === "supplier")?.message).toContain(
-      "09CCCCC2222C1Z6",
+      "09AAEFM2210K1ZH",
     );
   });
 
@@ -133,6 +133,16 @@ describe("AI bill scanning (doc 37, T69)", () => {
     expect(matchItem({ description: "Pencil" }, items)).toEqual({
       suggestions: [],
     });
+    // Sharing only a size ("1 kg") is not a match.
+    const salt: ScanItem = {
+      ...(items[0] as ScanItem),
+      id: "i4",
+      name: "Tata Salt 1 kg",
+      code: "",
+    };
+    expect(
+      matchItem({ description: "Surf Excel Easy Wash 1 kg" }, [salt]),
+    ).toEqual({ suggestions: [] });
   });
 
   test("old or unread GST rates and odd dates are flagged", () => {

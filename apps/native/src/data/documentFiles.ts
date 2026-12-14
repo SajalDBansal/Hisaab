@@ -38,3 +38,6 @@ export async function saveDocumentFile(
 }
 
 export const localFileSize = (uri: string) => new File(uri).size;
+
+/** The file's bytes as base64, for the bill scan request (doc 37, T69). */
+export const readFileBase64 = (uri: string) => new File(uri).base64();

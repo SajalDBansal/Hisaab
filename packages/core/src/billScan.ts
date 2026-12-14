@@ -128,7 +128,14 @@ export function matchKey(name: string): string {
     .trim();
 }
 
-const words = (s: string) => new Set(matchKey(s).split(" ").filter(Boolean));
+// Sizes and units ("1 kg", "500 ml") say nothing about which product it is.
+const SIZE_WORD = /^(\d+[a-z]*|kg|g|gm|l|ltr|ml|pcs|pc|nos|w|pack|box)$/;
+const words = (s: string) =>
+  new Set(
+    matchKey(s)
+      .split(" ")
+      .filter((w) => w && !SIZE_WORD.test(w)),
+  );
 
 /** Share of the shorter name's words found in the other (0..1). */
 function overlap(a: string, b: string) {
@@ -211,13 +218,13 @@ export function matchItem(
   return { suggestions: close.slice(0, 3).map((x) => x.id) };
 }
 
-const UNSURE: Record<string, string> = {
-  supplierName: "supplier.name",
-  supplierGstin: "supplier.gstin",
-  invoiceNumber: "supplierInvoiceNo",
-  invoiceDate: "date",
-  placeOfSupply: "placeOfSupply",
-  total: "totals",
+const UNSURE: Record<string, [field: string, label: string]> = {
+  supplierName: ["supplier.name", "the supplier's name"],
+  supplierGstin: ["supplier.gstin", "the supplier's GSTIN"],
+  invoiceNumber: ["supplierInvoiceNo", "the bill number"],
+  invoiceDate: ["date", "the bill date"],
+  placeOfSupply: ["placeOfSupply", "the place of supply"],
+  total: ["totals", "the bill total"],
 };
 
 /** Totals may differ from the printed ones by round-off; anything more is flagged. */
@@ -299,7 +306,10 @@ export function reviewBillScan(
 
   for (const key of raw.unsure)
     if (UNSURE[key])
-      warn(UNSURE[key], "The scan wasn't sure of this. Check it on the bill.");
+      warn(
+        UNSURE[key][0],
+        `The scan wasn't sure of ${UNSURE[key][1]}. Check it on the bill.`,
+      );
 
   // Lines
   let taxable = 0;
@@ -449,9 +459,9 @@ export function reviewBillScan(
 /** A made-up bill from the demo books' supplier, to try scanning without an API key. */
 export const SAMPLE_BILL_SCAN: RawBillScan = {
   isBill: true,
-  supplierName: "Agra Steel Traders",
-  supplierGstin: "09CCCCC2222C1Z6",
-  invoiceNumber: "AST/2026/0418",
+  supplierName: "Mathura Oil Mills",
+  supplierGstin: "09AAEFM2210K1ZH",
+  invoiceNumber: "MOM/2026/0418",
   invoiceDate: "2026-12-02",
   placeOfSupply: "09-Uttar Pradesh",
   lines: [

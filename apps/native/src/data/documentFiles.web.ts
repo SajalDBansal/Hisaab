@@ -35,3 +35,15 @@ export async function saveDocumentFile(
 }
 
 export const localFileSize = (_uri: string): number => 0;
+
+/** The file's bytes as base64, for the bill scan request (doc 37, T69). */
+export async function readFileBase64(uri: string): Promise<string> {
+  const blob = await (await fetch(uri)).blob();
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("The file couldn't be read."));
+    reader.readAsDataURL(blob);
+  });
+  return url.slice(url.indexOf(",") + 1);
+}

@@ -71,7 +71,10 @@ export function ItemForm({
   item,
   used,
   pick,
+  initial,
 }: {
+  /** A new item's name and HSN, e.g. read from a scanned bill (doc 37, T69). */
+  initial?: { name?: string; hsn?: string };
   /** Editing this item; leave out to add a new one. */
   item?: Item;
   /** The item is already on bills: its unit can't change. */
@@ -93,11 +96,11 @@ export function ItemForm({
   );
 
   const gst = useGstMode();
-  const [name, setName] = useState(item?.name ?? "");
+  const [name, setName] = useState(item?.name ?? initial?.name ?? "");
   const [code, setCode] = useState(item?.code ?? "");
   const [group, setGroup] = useState(item?.group ?? "");
   const [newGroup, setNewGroup] = useState(false);
-  const [hsn, setHsn] = useState(item?.hsn ?? "");
+  const [hsn, setHsn] = useState(item?.hsn ?? initial?.hsn ?? "");
   const [taxType, setTaxType] = useState<TaxType>(
     item ? itemTaxType(item) : "taxable",
   );

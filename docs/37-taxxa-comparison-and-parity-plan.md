@@ -330,6 +330,7 @@ Size: S (days), M (1-2 weeks), L (3-5 weeks), XL (more, or needs an outside prov
 
 | Step | Status |
 | --- | --- |
+| AI bill scanning (T69) | Done: Features switch `aiScan` (off by default); "Scan bill" on a new purchase sends a photo or PDF (JPG/PNG/WebP/PDF, up to 3.5 MB, type checked from its bytes) to `POST /v1/ai/scan-bill`, which asks Claude (`claude-opus-5-5`, Anthropic API, key only in the server's `ANTHROPIC_API_KEY`) for a fixed JSON shape, checks it with zod, and returns a draft: supplier matched by GSTIN then name (or "Add as a supplier"), items by code, name or a unique HSN (or pick/add), bill no., date, rates, discounts and freight. GSTIN check character, old GST rates, unread fields, qty × rate and totals that don't add up are flagged, never fixed; nothing is saved until the user saves, and the photo is attached to the purchase. `ai_scan_log` (migration 0054) keeps one row per model call (tokens, the checked answer, not the photo): 30 calls per firm per day, the same file is answered again without a new call. The demo books scan a built-in sample bill. |
 
 The items below are the original list; all are now settled above.
 

@@ -19,7 +19,7 @@ type Result = { review: Review; replay: boolean; usage: { usedToday: number } };
 // The model is never called: each "photo" says which canned answer to give.
 const answers: Record<number, unknown> = {
   1: SAMPLE_BILL_SCAN,
-  2: { ...SAMPLE_BILL_SCAN, supplierGstin: "09CCCCC2222C1Z7" },
+  2: { ...SAMPLE_BILL_SCAN, supplierGstin: "09AAEFM2210K1ZJ" },
   3: { ...SAMPLE_BILL_SCAN, total: 12000 },
   4: { ...SAMPLE_BILL_SCAN, lines: "not a list" },
   5: { isBill: true, supplierName: "<script>", eval: "process.exit()" },
@@ -75,9 +75,9 @@ test(
       );
 
       const supplier = await f.party("supplier", {
-        name: "Agra Steel Traders",
+        name: "Mathura Oil Mills",
         stateCode: "09",
-        gstin: "09CCCCC2222C1Z6",
+        gstin: "09AAEFM2210K1ZH",
       });
       const oil = await f.item({
         name: "Fortune Mustard Oil 1 L",
