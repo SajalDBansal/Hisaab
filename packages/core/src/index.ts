@@ -170,3 +170,4 @@ export { payrollService } from "./services/payrollService";
 export * from "./accounting/manufacturing";
 export * from "./accounting/jobWork";
 export * from "./print/barcode";
+export * from "./billScan";

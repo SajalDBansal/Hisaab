@@ -75,6 +75,8 @@ import { operationRoutes } from "./modules/operations/operations.routes";
 import { recoveryOperationsRoutes } from "./modules/recovery-operations/recovery-operations.routes";
 import { cashForecastRoutes } from "./modules/reports/cashForecast";
 import { reminderRoutes } from "./modules/reminders/reminders.routes";
+import { aiRoutes } from "./modules/ai/ai.routes";
+import type { BillReader } from "./modules/ai/billReader";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -112,6 +114,8 @@ export type BuildAppOptions = {
   pdfStorage?: PdfStorage;
   /** Database and Redis checks are added here from step 2 on. */
   readyChecks?: ReadyCheck[];
+  /** AI bill scanning (doc 37, T69): Claude when ANTHROPIC_API_KEY is set, a fake in tests. */
+  billReader?: BillReader;
 };
 
 /** Builds the app without starting it, so tests can call it with `app.inject()`. */
@@ -124,6 +128,7 @@ export async function buildApp({
   storage = fakeStorage(),
   pdfStorage,
   readyChecks = [],
+  billReader,
 }: BuildAppOptions) {
   const app = Fastify({
     trustProxy: env.TRUSTED_PROXY_CIDRS?.length
@@ -244,6 +249,7 @@ export async function buildApp({
   await app.register(cashForecastRoutes, { db, prefix: "/v1" });
   await app.register(backupRoutes, { db, prefix: "/v1" });
   await app.register(reminderRoutes, { db, prefix: "/v1" });
+  await app.register(aiRoutes, { db, billReader, prefix: "/v1" });
   await app.register(documentRoutes, {
     db,
     storage,

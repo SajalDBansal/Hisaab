@@ -7,7 +7,7 @@ import {
   newRequestId,
 } from "@repo/contracts";
 import { createDb } from "@repo/backend/db/client";
-import { buildApp } from "../src/app";
+import { buildApp, type BuildAppOptions } from "../src/app";
 import { memorySender } from "../src/lib/email";
 import { fakeStorage } from "../src/lib/storage";
 
@@ -15,7 +15,11 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Who = { id: string; cookie: string };
 
 // Only the explicitly supplied disposable database; never .env.
-export async function catalogFixture(name: string, firmInput: object = {}) {
+export async function catalogFixture(
+  name: string,
+  firmInput: object = {},
+  appOptions: Pick<BuildAppOptions, "billReader"> = {},
+) {
   const databaseUrl = process.env.HISAAB_DATA_TEST_URL;
   assert.ok(databaseUrl);
   const url = new URL(databaseUrl);
@@ -24,6 +28,7 @@ export async function catalogFixture(name: string, firmInput: object = {}) {
   const { db, pool } = createDb(url.toString(), { workload: "maintenance" });
   const mail = memorySender();
   const app = await buildApp({
+    ...appOptions,
     db,
     email: mail.sender,
     storage: fakeStorage(),

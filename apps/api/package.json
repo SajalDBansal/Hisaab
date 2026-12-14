@@ -21,7 +21,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@repo/backend": "*",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@aws-sdk/client-s3": "^3.1151.0",
     "@aws-sdk/s3-request-presigner": "^3.1151.0",
     "@better-auth/expo": "^1.7.7",
@@ -31,6 +31,7 @@
     "@fastify/rate-limit": "^11.2.1",
     "@fastify/swagger": "^9.5.0",
     "@fastify/swagger-ui": "^5.2.0",
+    "@repo/backend": "*",
     "@repo/contracts": "*",
     "@repo/core": "*",
     "@sentry/node": "^11.7.0",

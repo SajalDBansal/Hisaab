@@ -106,6 +106,8 @@ const excludedTables = new Set([
   // decided is exported as each entry's bank date. Re-upload after a restore.
   "bank_statements",
   "bank_statement_lines",
+  // AI scan usage log (doc 37, T69): a cost record of calls made, not books data.
+  "ai_scan_log",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 
