@@ -51,6 +51,7 @@ const CREATE_SCREENS: [string, Permission[] | null][] = [
   ["settings/tax-sections", ["settings"]],
   ["ledger/cheque/[id]", ["payments"]],
   ["party/statement/[id]", ["reports"]],
+  ["settings/email", ["settings"]],
   ["settings/godowns", ["settings"]],
   ["settings/invite", ["team"]],
   ["settings/transfer", ["team"]],

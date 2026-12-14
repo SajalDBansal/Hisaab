@@ -120,6 +120,9 @@ export const reminderSettings = pgTable("reminder_settings", {
   onDueDate: boolean("on_due_date").notNull().default(true),
   repeatEvery: integer("repeat_every").notNull().default(7),
   minAmount: paise("min_amount"),
+  // Email channel (doc 37, T64): the worker emails due reminders itself.
+  emailEnabled: boolean("email_enabled").notNull().default(false),
+  attachStatement: boolean("attach_statement").notNull().default(false),
   ...stamps,
 });
 

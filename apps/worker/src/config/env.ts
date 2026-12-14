@@ -12,6 +12,8 @@ const WorkerEnv = z.object({
     .default("info"),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).default(3011),
   PDF_BROWSER_PATH: z.string().optional(),
+  // Opens firms' sealed SMTP passwords (doc 37, T14); the API needs the same value.
+  MAIL_SECRET_KEY: z.string().optional(),
   AWS_REGION: z.string().default("ap-south-1"),
   S3_BUCKET: z.string().optional(),
   R2_ACCOUNT_ID: z.string().optional(),

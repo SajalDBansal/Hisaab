@@ -79,6 +79,7 @@ export {
 } from "./services/customFieldService";
 export * from "./print/voucherHtml";
 export * from "./print/messages";
+export * from "./print/mail";
 export * from "./print/upi";
 export * from "./print/cheque";
 export * from "./print/statementHtml";

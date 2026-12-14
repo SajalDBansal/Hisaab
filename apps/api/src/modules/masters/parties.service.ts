@@ -1,4 +1,8 @@
-import { partyMsme, partyPricing } from "@repo/backend/lib/business-profile";
+import {
+  partyContact,
+  partyMsme,
+  partyPricing,
+} from "@repo/backend/lib/business-profile";
 import type { PartyInput, PartyRow } from "@repo/contracts";
 import {
   checkParty,
@@ -41,6 +45,7 @@ export const toPartyRow = (r: PartyRecord): PartyRow => ({
   ...(r.customFields ? { customFields: r.customFields } : {}),
   ...partyMsme(r),
   ...partyPricing(r),
+  ...partyContact(r),
   version: r.version,
   balance: Number(r.balance),
 });
@@ -64,6 +69,7 @@ async function validated(
       msmeType: o.msmeType ?? undefined,
       udyamNumber: o.udyamNumber ?? undefined,
       priceListId: o.priceListId ?? undefined,
+      email: o.email ?? undefined,
     })),
     exceptId,
   );
@@ -117,6 +123,9 @@ const columnsOf = (
     ? {}
     : { msmeType: p.msmeType, udyamNumber: p.udyamNumber ?? null }),
   ...(p.priceListId === undefined ? {} : { priceListId: p.priceListId }),
+  // Email and reminder opt-out (doc 37, T14/T64): left out keeps the stored ones.
+  ...(p.email === undefined ? {} : { email: p.email || null }),
+  ...(p.autoReminders === undefined ? {} : { autoReminders: p.autoReminders }),
   // undefined leaves stored values alone on update; null clears them.
   ...(p.storedCustomFields === undefined
     ? {}

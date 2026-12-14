@@ -106,6 +106,11 @@ const excludedTables = new Set([
   // decided is exported as each entry's bank date. Re-upload after a restore.
   "bank_statements",
   "bank_statement_lines",
+  // The SMTP mailbox (doc 37, T14) holds a sealed password that opens only with this
+  // server's key: never exported. Set it up again in Settings → Email after a restore.
+  "firm_mailboxes",
+  // The send and reminder log is a receipt of messages sent, like the import logs.
+  "message_log",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 

@@ -281,6 +281,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         href: "/settings/offline-books",
       },
       {
+        title: "Email",
+        note: "Send bills and statements from your mailbox",
+        icon: "mail",
+        href: "/settings/email",
+        needs: "settings",
+      },
+      {
         title: "Reminders",
         note: "WhatsApp payment reminders",
         icon: "bell",

@@ -65,6 +65,17 @@ const EnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Hisaab <onboarding@resend.dev>"),
 
+  // Seals firms' SMTP mailbox passwords (doc 37, T14): 32 random bytes in base64,
+  // the same value for the API and the worker. Make one with: openssl rand -base64 32
+  // Without it, Settings → Email says email is not available.
+  MAIL_SECRET_KEY: z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, "base64").length === 32,
+      "MAIL_SECRET_KEY must be 32 bytes in base64 (openssl rand -base64 32)",
+    )
+    .optional(),
+
   // Private S3 bucket for uploaded documents and server-rendered files
   AWS_REGION: z.string().default("ap-south-1"),
   S3_BUCKET: z.string().optional(),

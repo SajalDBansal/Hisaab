@@ -18,7 +18,9 @@ export type MessageJob =
   | { kind: "send-email-code"; emailId: string }
   | { kind: "send-invite"; invitationId: string }
   | { kind: "send-whatsapp-code"; verificationId: string }
-  | { kind: "send-whatsapp-reminder"; firmId: string; partyId: string };
+  | { kind: "send-whatsapp-reminder"; firmId: string; partyId: string }
+  // Email from the firm's own mailbox (doc 37, T14/T64): one message-log row.
+  | { kind: "send-email"; firmId: string; messageId: string };
 
 export type ReminderJob =
   | { kind: "scan-all-firms" }
@@ -67,6 +69,7 @@ export type JobRecord = {
 };
 
 export const SUPPORTED_QUEUES = [
+  "messages",
   "reminders",
   "pdf",
   "cleanup",
@@ -151,9 +154,13 @@ function validJobId(id: string) {
 }
 
 function defaultJobOptions(queue: QueueName): JobsOptions {
+  // Email: 5 tries over about 15 minutes (30 s, 1, 2, 4, 8 min) before it is logged as failed.
   return {
-    attempts: queue === "messages" ? 3 : 2,
-    backoff: { type: "exponential", delay: 10_000 },
+    attempts: queue === "messages" ? 5 : 2,
+    backoff: {
+      type: "exponential",
+      delay: queue === "messages" ? 30_000 : 10_000,
+    },
     removeOnComplete: { age: 24 * 60 * 60, count: 1_000 },
     removeOnFail: { age: 7 * 24 * 60 * 60, count: 1_000 },
   };

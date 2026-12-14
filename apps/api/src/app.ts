@@ -75,6 +75,12 @@ import { operationRoutes } from "./modules/operations/operations.routes";
 import { recoveryOperationsRoutes } from "./modules/recovery-operations/recovery-operations.routes";
 import { cashForecastRoutes } from "./modules/reports/cashForecast";
 import { reminderRoutes } from "./modules/reminders/reminders.routes";
+import { mailRoutes } from "./modules/mail/mail.routes";
+import { mailKey } from "@repo/backend/modules/mail/secret";
+import {
+  smtpTransport,
+  type MailTransport,
+} from "@repo/backend/modules/mail/transport";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -101,6 +107,7 @@ export type BuildAppOptions = {
         | "LIVE_PUBLIC_URL"
         | "APP_MODE"
         | "RECOVERY_EPOCH"
+        | "MAIL_SECRET_KEY"
       >
     >;
   db: Db;
@@ -110,6 +117,8 @@ export type BuildAppOptions = {
   jobs?: JobQueueClient;
   storage?: FileStorage;
   pdfStorage?: PdfStorage;
+  /** Firms' own mailboxes (doc 37, T14). Tests pass memoryTransport(); never a real server. */
+  mailTransport?: MailTransport;
   /** Database and Redis checks are added here from step 2 on. */
   readyChecks?: ReadyCheck[];
 };
@@ -123,6 +132,7 @@ export async function buildApp({
   jobs,
   storage = fakeStorage(),
   pdfStorage,
+  mailTransport,
   readyChecks = [],
 }: BuildAppOptions) {
   const app = Fastify({
@@ -244,6 +254,16 @@ export async function buildApp({
   await app.register(cashForecastRoutes, { db, prefix: "/v1" });
   await app.register(backupRoutes, { db, prefix: "/v1" });
   await app.register(reminderRoutes, { db, prefix: "/v1" });
+  await app.register(mailRoutes, {
+    db,
+    key: mailKey(env.MAIL_SECRET_KEY),
+    // Mail servers on this machine or a private network only while developing.
+    allowInternal: env.NODE_ENV !== "production",
+    transport:
+      mailTransport ??
+      smtpTransport({ allowInternal: env.NODE_ENV !== "production" }),
+    prefix: "/v1",
+  });
   await app.register(documentRoutes, {
     db,
     storage,

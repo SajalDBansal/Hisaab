@@ -3,6 +3,7 @@ import { ImportedOpeningBill, MAX_IMPORT_ROWS } from "./imports";
 import { CustomFieldValues } from "./customFields";
 import { MsmeType } from "./firms";
 import {
+  Email,
   Gstin,
   Id,
   IsoDate,
@@ -20,6 +21,10 @@ export const PartyInput = z.object({
   name: requiredText("Enter the party name."),
   type: PartyType,
   phone: Phone.or(z.literal("")),
+  // For emailed bills and reminders (doc 37, T14). Left out = keep the stored one.
+  email: Email.max(254).or(z.literal("")).optional(),
+  // false = no automatic reminders for this party (T64). Left out = keep.
+  autoReminders: z.boolean().optional(),
   city: z.string().max(100),
   stateCode: StateCode,
   gstin: Gstin.optional().or(z.literal("")),

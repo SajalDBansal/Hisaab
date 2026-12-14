@@ -121,6 +121,9 @@ export const ReminderSettings = z.object({
   onDueDate: z.boolean(),
   repeatEvery: z.number().int().min(0).max(60),
   minAmount: NonNegativePaise,
+  // Email channel (doc 37, T64): the worker emails due reminders itself.
+  emailEnabled: z.boolean().optional(),
+  attachStatement: z.boolean().optional(),
 });
 
 export type InvoiceSettings = z.infer<typeof InvoiceSettings>;

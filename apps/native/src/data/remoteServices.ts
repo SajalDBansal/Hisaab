@@ -25,6 +25,7 @@ import { entryImportServices } from "./entryImportServices";
 import { bankStatementServices } from "./bankStatementServices";
 import { cashForecastService } from "./cashForecastService";
 import { recurringServices } from "./recurringServices";
+import { mailServices } from "./mailServices";
 import { catalogServices } from "./catalogServices";
 import {
   godownServices,
@@ -50,6 +51,7 @@ export function remoteServices(
     importService: importServices(client),
     cashForecastService: cashForecastService(client),
     recurringService: recurringServices(client),
+    mailService: mailServices(client),
     entryImportService: entryImportServices(client),
     bankStatementService: bankStatementServices(client),
     catalogService: catalogServices(client),

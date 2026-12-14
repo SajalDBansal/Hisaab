@@ -106,6 +106,8 @@ export function PartyForm({
   );
   const [udyam, setUdyam] = useState(party?.udyamNumber ?? "");
   const [pickState, setPickState] = useState(false);
+  // For emailed bills and reminders (doc 37, T14).
+  const [email, setEmail] = useState(party?.email ?? "");
   // Price list (doc 37, T36): "" = the firm default for this side.
   const priceLists = usePriceLists();
   const [priceListId, setPriceListId] = useState(party?.priceListId ?? "");
@@ -133,6 +135,7 @@ export function PartyForm({
     type,
     name,
     phone,
+    email: email.trim(),
     gstin: gstin || undefined,
     stateCode: effectiveState,
     city,
@@ -238,6 +241,15 @@ export function PartyForm({
         keyboardType="phone-pad"
         placeholder="For WhatsApp reminders"
         error={err("phone")}
+      />
+      <TextField
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        placeholder="For emailed bills and reminders"
+        error={err("email")}
       />
 
       <View style={{ gap: space.sm }}>
