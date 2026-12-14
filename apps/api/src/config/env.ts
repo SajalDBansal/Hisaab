@@ -65,6 +65,10 @@ const EnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Hisaab <onboarding@resend.dev>"),
 
+  // AI bill scanning (doc 37, T69) with Claude; without a key the Scan bill button explains it is not set up.
+  // Server only: never sent to the app, logged or exported.
+  ANTHROPIC_API_KEY: z.string().optional(),
+
   // Private S3 bucket for uploaded documents and server-rendered files
   AWS_REGION: z.string().default("ap-south-1"),
   S3_BUCKET: z.string().optional(),

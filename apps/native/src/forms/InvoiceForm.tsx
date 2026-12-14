@@ -116,6 +116,9 @@ import { useGstMode } from "@/data/gstMode";
 import { AttachmentPicker } from "@/documents/AttachmentPicker";
 import { InvoiceAssociates } from "@/components/associates/InvoiceAssociates";
 import type { InvoiceAssociatesInput } from "@repo/contracts/src/associates";
+import type { BillScanResult } from "@repo/contracts";
+import type { DocumentFile } from "@repo/core";
+import { ScanBill, scannedFreight, scannedLineDraft } from "./ScanBill";
 import { useApproveSaleCredit } from "@/data/settlementHooks";
 import { useFinancialAttachments } from "@/documents/useFinancialAttachments";
 import {
@@ -346,6 +349,11 @@ export function InvoiceForm({
   const [lines, setLines] = useState<LineDraft[]>(
     prefill ? invoiceDrafts(prefill, !!editing) : [],
   );
+  // AI bill scanning (doc 37, T69): the scan, the scanned line waiting for an
+  // item, and the scanned lines already on the form.
+  const [scan, setScan] = useState<BillScanResult | null>(null);
+  const [scanLine, setScanLine] = useState<number | null>(null);
+  const [scanDone, setScanDone] = useState<number[]>([]);
   const editFreight = prefill?.charges?.find((c) => c.name === "Freight");
   const [freight, setFreight] = useState(
     editFreight ? String(editFreight.amount / 100) : "",
@@ -684,6 +692,12 @@ export function InvoiceForm({
   // A new line starts at the party's price list rate (doc 37, T36), else the
   // item's own price; the last-rate hint on each line stays as it was.
   const addItem = (item: Item) => {
+    const scanned =
+      scanLine === null ? undefined : scan?.review.lines[scanLine];
+    if (scanned) {
+      takeScanned(scanLine!, item);
+      return;
+    }
     const listed = priceListRate(priceList, item);
     const inAlt = !!listed?.unit && listed.unit === item.altUnit?.name;
     const base = listed?.rate ?? item[text.priceKey];
@@ -702,6 +716,37 @@ export function InvoiceForm({
         inAlt,
       },
     ]);
+  };
+
+  const takeScanned = (index: number, item: Item) => {
+    const line = scan?.review.lines[index];
+    if (!line) return;
+    setLines((prev) => [...prev, scannedLineDraft(item.id, line, Date.now())]);
+    setScanDone((d) => [...d, index]);
+    setScanLine(null);
+  };
+  const applyScan = (result: BillScanResult, file?: DocumentFile) => {
+    const r = result.review;
+    setScan(result);
+    setScanDone([]);
+    setScanLine(null);
+    if (r.supplier.partyId) setPartyId(r.supplier.partyId);
+    if (r.date && r.date >= dateRange.min && r.date <= dateRange.max)
+      setDate(r.date);
+    if (r.supplierInvoiceNo) setSupplierInvoiceNo(r.supplierInvoiceNo);
+    setRatesWithGst(false);
+    setLines(
+      r.lines.flatMap((l, i) =>
+        l.itemId && itemById(l.itemId)
+          ? [scannedLineDraft(l.itemId, l, Date.now() + i)]
+          : [],
+      ),
+    );
+    const freightPaise = scannedFreight(result);
+    if (freightPaise) setFreight(String(freightPaise / 100));
+    // The scanned bill is kept with the purchase, through the usual attachments.
+    if (file && attachments.files.length < 10)
+      void attachments.setFiles([...attachments.files, file]);
   };
 
   // Coming back from "Add new customer / item": select what was just created.
@@ -982,6 +1027,27 @@ export function InvoiceForm({
         />
       </View>
 
+      {kind === "purchase" && !editing && !source ? (
+        <ScanBill
+          result={scan}
+          done={scanDone}
+          items={(items.data ?? []).map((r) => r.item)}
+          onScanned={applyScan}
+          onUseItem={takeScanned}
+          onPickItem={(index) => {
+            setScanLine(index);
+            setPicker("item");
+          }}
+          formTotal={billTotal}
+          onAddItem={(index) => {
+            setScanLine(index);
+            const line = scan?.review.lines[index];
+            router.push(
+              `/item/new?pick=1&name=${encodeURIComponent(line?.description ?? "")}&hsn=${encodeURIComponent(line?.hsn ?? "")}`,
+            );
+          }}
+        />
+      ) : null}
       <CustomFieldInputs
         defs={customDefs}
         entity="voucher"
@@ -1745,9 +1811,16 @@ export function InvoiceForm({
       />
       <PickerSheet
         visible={picker === "item"}
-        title="Add item"
+        title={
+          scanLine === null
+            ? "Add item"
+            : `Item for “${scan?.review.lines[scanLine]?.description ?? ""}”`
+        }
         searchPlaceholder="Search name, code or HSN"
-        onClose={() => setPicker(null)}
+        onClose={() => {
+          setPicker(null);
+          setScanLine(null);
+        }}
         onSelect={(id) => {
           const item = itemById(id);
           if (item) addItem(item);
