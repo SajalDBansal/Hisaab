@@ -22,3 +22,4 @@ export * from "./entryImports";
 export * from "./bankStatements";
 export * from "./payroll";
 export * from "./portal";
+export * from "./dsc";

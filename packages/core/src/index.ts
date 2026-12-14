@@ -164,6 +164,7 @@ export * from "./dashboardLayout";
 export * from "./features";
 export * from "./portal";
 export * from "./print/portalHtml";
+export * from "./dsc";
 export * from "./accounting/godowns";
 export * from "./accounting/serials";
 export * from "./accounting/payroll";

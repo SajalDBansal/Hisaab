@@ -386,6 +386,13 @@
       "when": 1797164972071,
       "tag": "0054_portal_links",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797243668520,
+      "tag": "0055_dsc_certificates",
+      "breakpoints": true
     }
   ]
 }

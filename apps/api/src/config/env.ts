@@ -89,6 +89,10 @@ const EnvSchema = z.object({
   // Customer/vendor portal links (doc 37, T15) point here; default <BETTER_AUTH_URL>/portal.
   PORTAL_PUBLIC_URL: z.union([z.url(), z.literal("")]).optional(),
 
+  // Seals uploaded DSC certificates (doc 37, T17): 32 bytes, base64 or hex. The
+  // worker needs the same value to sign PDFs. Empty = no digital signatures.
+  DSC_SECRET_KEY: z.string().optional(),
+
   // Live updates: the separate live service and the API share this secret to
   // sign one-time passes. Leave both unset to run without live updates.
   LIVE_TICKET_SECRET: z

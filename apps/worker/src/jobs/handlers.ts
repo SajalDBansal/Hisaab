@@ -25,7 +25,7 @@ export type JobContext = {
   log: Pick<FastifyBaseLogger, "info" | "warn">;
   redis?: RedisClient;
   jobs?: JobQueueClient;
-  pdf?: { storage: PdfStorage; render: PdfRenderer };
+  pdf?: { storage: PdfStorage; render: PdfRenderer; dscKey?: Buffer };
   backup?: { run(): Promise<unknown> };
   documentStorage?: DocumentCleanupStorage;
   signal?: AbortSignal;

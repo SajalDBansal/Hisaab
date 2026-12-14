@@ -76,6 +76,8 @@ import { recoveryOperationsRoutes } from "./modules/recovery-operations/recovery
 import { cashForecastRoutes } from "./modules/reports/cashForecast";
 import { reminderRoutes } from "./modules/reminders/reminders.routes";
 import { portalRoutes } from "./modules/portal/portal.routes";
+import { dscRoutes } from "./modules/settings/dsc.routes";
+import { dscKey } from "@repo/backend/modules/dsc/dsc";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -103,6 +105,7 @@ export type BuildAppOptions = {
         | "APP_MODE"
         | "RECOVERY_EPOCH"
         | "PORTAL_PUBLIC_URL"
+        | "DSC_SECRET_KEY"
       >
     >;
   db: Db;
@@ -212,6 +215,11 @@ export async function buildApp({
   await app.register(gstRoutes, { db, prefix: "/v1" });
   await app.register(settingsRoutes, { db, prefix: "/v1" });
   await app.register(securityRoutes, { db, prefix: "/v1" });
+  await app.register(dscRoutes, {
+    db,
+    key: env.DSC_SECRET_KEY ? dscKey(env.DSC_SECRET_KEY) : undefined,
+    prefix: "/v1",
+  });
   await app.register(auditRoutes, { db, prefix: "/v1" });
   await app.register(customFieldRoutes, { db, prefix: "/v1" });
   await app.register(salespersonRoutes, { db, prefix: "/v1" });

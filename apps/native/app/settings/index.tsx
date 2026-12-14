@@ -258,6 +258,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         href: "/settings/invoice",
         needs: "settings",
       },
+      {
+        title: "Digital signature",
+        note: "Sign bill PDFs with your DSC; certificate expiry",
+        icon: "shield",
+        href: "/settings/dsc",
+        needs: "settings",
+      },
     ],
   },
   {
