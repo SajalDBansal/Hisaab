@@ -19,6 +19,7 @@ import type { InventoryService } from "./inventoryServices";
 import type { AssociateService } from "./associateServices";
 import type { SettlementService } from "./settlementServices";
 import type { OrderFulfillmentService } from "./orderFulfillmentServices";
+import type { PortalService } from "./portalServices";
 import type {
   BackupRecoveryStatus,
   BackupRestoreInput,
@@ -133,6 +134,7 @@ export type Services = Omit<
   associateService?: AssociateService;
   settlementService?: SettlementService;
   orderFulfillmentService?: OrderFulfillmentService;
+  portalService?: PortalService;
   backupService: typeof demo.backupService & {
     previewRestore(
       input: BackupRestorePreviewInput,

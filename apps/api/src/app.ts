@@ -75,6 +75,7 @@ import { operationRoutes } from "./modules/operations/operations.routes";
 import { recoveryOperationsRoutes } from "./modules/recovery-operations/recovery-operations.routes";
 import { cashForecastRoutes } from "./modules/reports/cashForecast";
 import { reminderRoutes } from "./modules/reminders/reminders.routes";
+import { portalRoutes } from "./modules/portal/portal.routes";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -101,6 +102,7 @@ export type BuildAppOptions = {
         | "LIVE_PUBLIC_URL"
         | "APP_MODE"
         | "RECOVERY_EPOCH"
+        | "PORTAL_PUBLIC_URL"
       >
     >;
   db: Db;
@@ -244,6 +246,13 @@ export async function buildApp({
   await app.register(cashForecastRoutes, { db, prefix: "/v1" });
   await app.register(backupRoutes, { db, prefix: "/v1" });
   await app.register(reminderRoutes, { db, prefix: "/v1" });
+  // Customer/vendor portal (doc 37, T15): its public pages sit outside /v1.
+  await app.register(portalRoutes, {
+    db,
+    pdfStorage,
+    secret: env.BETTER_AUTH_SECRET,
+    publicUrl: env.PORTAL_PUBLIC_URL || `${env.BETTER_AUTH_URL}/portal`,
+  });
   await app.register(documentRoutes, {
     db,
     storage,

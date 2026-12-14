@@ -106,6 +106,9 @@ const excludedTables = new Set([
   // decided is exported as each entry's bank date. Re-upload after a restore.
   "bank_statements",
   "bank_statement_lines",
+  // Portal links are access grants (doc 37, T15): a copy of the firm must not
+  // revive links shared from the original. Make new links after a restore.
+  "portal_links",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 

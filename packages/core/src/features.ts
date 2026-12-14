@@ -13,6 +13,7 @@ export const FEATURE_KEYS = [
   "jobWork",
   "payroll",
   "tcs",
+  "portal",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type FirmFeatures = Record<FeatureKey, boolean>;
@@ -59,6 +60,11 @@ export const FEATURE_INFO: Record<
   tcs: {
     title: "TCS on sales",
     note: "Collect tax at source on sales where the law requires it.",
+    group: "Accounting",
+  },
+  portal: {
+    title: "Customer and supplier portal",
+    note: "Share a private link per party with their statement, open bills, PDFs and UPI pay.",
     group: "Accounting",
   },
 };

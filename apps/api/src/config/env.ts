@@ -86,6 +86,9 @@ const EnvSchema = z.object({
     .max(Number.MAX_SAFE_INTEGER)
     .default(10_000),
 
+  // Customer/vendor portal links (doc 37, T15) point here; default <BETTER_AUTH_URL>/portal.
+  PORTAL_PUBLIC_URL: z.union([z.url(), z.literal("")]).optional(),
+
   // Live updates: the separate live service and the API share this secret to
   // sign one-time passes. Leave both unset to run without live updates.
   LIVE_TICKET_SECRET: z
