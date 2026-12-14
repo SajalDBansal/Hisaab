@@ -289,7 +289,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       },
       {
         title: "Reminders",
-        note: "WhatsApp payment reminders",
+        note: "Email and WhatsApp payment reminders",
         icon: "bell",
         href: "/settings/reminders",
       },
