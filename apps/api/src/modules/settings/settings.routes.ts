@@ -160,6 +160,17 @@ export async function settingsRoutes(
             409,
           );
         const features = { ...current.features, ...req.body };
+        // Switching the portal off ends every link for good (doc 37, T15).
+        if (current.features.portal && !features.portal)
+          await tx
+            .update(schema.portalLinks)
+            .set({ revokedAt: new Date() })
+            .where(
+              and(
+                eq(schema.portalLinks.firmId, req.firm.id),
+                isNull(schema.portalLinks.revokedAt),
+              ),
+            );
         // Godowns can't go off while stock sits outside the main godown (doc 37, T32).
         // Serials can't go off while items track them (doc 37, T33).
         if (

@@ -113,6 +113,12 @@ const excludedTables = new Set([
   "firm_mailboxes",
   // The send and reminder log is a receipt of messages sent, like the import logs.
   "message_log",
+  // Portal links are access grants (doc 37, T15): a copy of the firm must not
+  // revive links shared from the original. Make new links after a restore.
+  "portal_links",
+  // Signing keys (doc 37, T17) never leave the server: no export carries the
+  // sealed PFX. Upload the certificate again after a restore.
+  "dsc_certificates",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 

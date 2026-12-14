@@ -14,6 +14,7 @@ export const FEATURE_KEYS = [
   "payroll",
   "tcs",
   "aiScan",
+  "portal",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type FirmFeatures = Record<FeatureKey, boolean>;
@@ -65,6 +66,11 @@ export const FEATURE_INFO: Record<
   aiScan: {
     title: "AI bill scanning",
     note: "Photograph a purchase bill and the purchase form is filled in for you to check. Each scan is sent to Anthropic's Claude and has a small cost.",
+    group: "Accounting",
+  },
+  portal: {
+    title: "Customer and supplier portal",
+    note: "Share a private link per party with their statement, open bills, PDFs and UPI pay.",
     group: "Accounting",
   },
 };

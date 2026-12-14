@@ -83,6 +83,9 @@ import {
   smtpTransport,
   type MailTransport,
 } from "@repo/backend/modules/mail/transport";
+import { portalRoutes } from "./modules/portal/portal.routes";
+import { dscRoutes } from "./modules/settings/dsc.routes";
+import { dscKey } from "@repo/backend/modules/dsc/dsc";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -110,6 +113,8 @@ export type BuildAppOptions = {
         | "APP_MODE"
         | "RECOVERY_EPOCH"
         | "MAIL_SECRET_KEY"
+        | "PORTAL_PUBLIC_URL"
+        | "DSC_SECRET_KEY"
       >
     >;
   db: Db;
@@ -225,6 +230,11 @@ export async function buildApp({
   await app.register(gstRoutes, { db, prefix: "/v1" });
   await app.register(settingsRoutes, { db, prefix: "/v1" });
   await app.register(securityRoutes, { db, prefix: "/v1" });
+  await app.register(dscRoutes, {
+    db,
+    key: env.DSC_SECRET_KEY ? dscKey(env.DSC_SECRET_KEY) : undefined,
+    prefix: "/v1",
+  });
   await app.register(auditRoutes, { db, prefix: "/v1" });
   await app.register(customFieldRoutes, { db, prefix: "/v1" });
   await app.register(salespersonRoutes, { db, prefix: "/v1" });
@@ -269,6 +279,13 @@ export async function buildApp({
       mailTransport ??
       smtpTransport({ allowInternal: env.NODE_ENV !== "production" }),
     prefix: "/v1",
+  });
+  // Customer/vendor portal (doc 37, T15): its public pages sit outside /v1.
+  await app.register(portalRoutes, {
+    db,
+    pdfStorage,
+    secret: env.BETTER_AUTH_SECRET,
+    publicUrl: env.PORTAL_PUBLIC_URL || `${env.BETTER_AUTH_URL}/portal`,
   });
   await app.register(documentRoutes, {
     db,

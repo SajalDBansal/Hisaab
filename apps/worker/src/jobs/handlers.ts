@@ -28,7 +28,7 @@ export type JobContext = {
   log: Pick<FastifyBaseLogger, "info" | "warn">;
   redis?: RedisClient;
   jobs?: JobQueueClient;
-  pdf?: { storage: PdfStorage; render: PdfRenderer };
+  pdf?: { storage: PdfStorage; render: PdfRenderer; dscKey?: Buffer };
   backup?: { run(): Promise<unknown> };
   documentStorage?: DocumentCleanupStorage;
   // Email from firms' own mailboxes (doc 37, T14); absent without MAIL_SECRET_KEY.

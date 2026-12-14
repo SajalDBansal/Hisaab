@@ -35,6 +35,8 @@ import {
   serialServices,
 } from "./godownServices";
 import { payrollServices } from "./payrollServices";
+import { portalServices } from "./portalServices";
+import { dscServices } from "./dscServices";
 
 /** Real mode has no fallback to demo books, even for screens not connected yet. */
 export function remoteServices(
@@ -60,6 +62,8 @@ export function remoteServices(
     godownService: godownServices(client),
     serialService: serialServices(client),
     payrollService: payrollServices(client),
+    portalService: portalServices(client),
+    dscService: dscServices(client),
     manufacturingService: manufacturingServices(client),
     jobWorkService: jobWorkServices(client),
     ...masterServices(client),

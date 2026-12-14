@@ -15,6 +15,7 @@ import { createDocumentCleanupStorage } from "@repo/backend/modules/documents/cl
 import { safeError } from "@repo/backend/lib/safe-error";
 import { mailKey } from "@repo/backend/modules/mail/secret";
 import { smtpTransport } from "@repo/backend/modules/mail/transport";
+import { dscKey } from "@repo/backend/modules/dsc/dsc";
 import {
   createErrorReporter,
   installProcessErrorHandlers,
@@ -88,7 +89,11 @@ const workers = createJobWorkers(redis, {
     : undefined,
   signal: shutdown.signal,
   pdf: browserPath
-    ? { storage, render: createPdfRenderer(browserPath) }
+    ? {
+        storage,
+        render: createPdfRenderer(browserPath),
+        dscKey: env.DSC_SECRET_KEY ? dscKey(env.DSC_SECRET_KEY) : undefined,
+      }
     : undefined,
 });
 let shuttingDown = false;

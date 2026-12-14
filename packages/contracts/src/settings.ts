@@ -160,6 +160,7 @@ export const FeatureKey = z.enum([
   "payroll",
   "tcs",
   "aiScan",
+  "portal",
 ]);
 export const FirmFeatures = z.object({
   godowns: z.boolean(),
@@ -170,6 +171,7 @@ export const FirmFeatures = z.object({
   payroll: z.boolean(),
   tcs: z.boolean(),
   aiScan: z.boolean(),
+  portal: z.boolean(),
 });
 /** A change: only the switches sent are changed; an unknown switch is refused. */
 export const FirmFeaturesUpdate = FirmFeatures.partial().strict();
