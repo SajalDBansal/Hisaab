@@ -25,6 +25,21 @@ export async function saveJsonFile(fileName: string, data: unknown) {
   });
 }
 
+/** An XML file (the Tally import file) through the share sheet. */
+export async function saveXmlFile(fileName: string, xml: string) {
+  if (!(await Sharing.isAvailableAsync()))
+    throw new Error("File sharing is unavailable on this device.");
+  const file = new File(Paths.cache, `${fileName}.xml`);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(xml);
+  await Sharing.shareAsync(file.uri, {
+    mimeType: "application/xml",
+    UTI: "public.xml",
+    dialogTitle: fileName,
+  });
+}
+
 /** Phone exports use the system share sheet so users can choose Files, Drive, email or another app. */
 export async function saveReportFile(
   report: ReportDocument,

@@ -45,8 +45,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose bill and document photos to attach to your entries.",
-          "cameraPermission": "Photograph bills and documents for your accounting entries.",
+          "photosPermission": "Choose photos of bills, documents, your logo and signature.",
+          "cameraPermission": "Photograph bills and documents, and scan item barcodes.",
           "microphonePermission": false
         }
       ],
@@ -54,7 +54,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan item barcodes onto bills and items.",
+          "cameraPermission": "Photograph bills and documents, and scan item barcodes.",
           "recordAudioAndroid": false
         }
       ],

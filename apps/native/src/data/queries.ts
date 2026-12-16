@@ -51,6 +51,8 @@ import {
   type FirmFeatures,
   type SaleMarginInput,
   type StockPolicy,
+  type ISODate,
+  type TallyExportPart,
 } from "@repo/core";
 import { useData } from "./DataProvider";
 import { useReportScope } from "./reportScope";
@@ -327,6 +329,14 @@ export const useExportReport = () =>
   useMutation({
     mutationFn: (s, input: ReportRequest) =>
       s.reportService.exportReport(input),
+  });
+
+export const useTallyExport = () =>
+  useMutation({
+    mutationFn: (
+      s,
+      input: { from: ISODate; to: ISODate; part: TallyExportPart },
+    ) => s.reportService.tallyXml(input),
   });
 
 export const useOutstanding = (type: PartyType) => {

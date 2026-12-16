@@ -22,6 +22,9 @@ import {
   type Role,
   type TaxScope,
   roleFlag,
+  tallyXml,
+  TallyExportError,
+  type TallyExportPart,
 } from "@repo/core";
 import type { Db } from "@repo/backend/db/client";
 import { loadReportSnapshot } from "@repo/backend/modules/reports/books";
@@ -35,6 +38,30 @@ const books = async (db: Db, firmId: string, tax: TaxScope = "all") =>
   );
 
 export const reportsService = {
+  /** Masters and/or vouchers as Tally XML (doc 37, T66). */
+  async tallyXml(
+    db: Db,
+    firmId: string,
+    input: { from: ISODate; to: ISODate; part: TallyExportPart },
+    role: Role,
+  ) {
+    // Purchase bills and stock values carry costs (doc 37, T50).
+    if (!canSeeCosts(role))
+      throw new AppError(
+        "FORBIDDEN",
+        "Your role can't see purchase costs, so it can't export the books to Tally.",
+        403,
+      );
+    const b = await loadReportSnapshot(db, firmId, { includeDeleted: true });
+    try {
+      return tallyXml(b, input);
+    } catch (error) {
+      if (error instanceof TallyExportError)
+        throw new AppError("INVALID_REPORT", error.message);
+      throw error;
+    }
+  },
+
   /** A repeatable-read snapshot keeps all exported totals consistent during concurrent edits. */
   async exportReport(
     db: Db,

@@ -4,6 +4,31 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "development": {
+      "bun": "1.4.0",
+      "distribution": "internal",
+      "environment": "development",
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Debug"
+      },
+      "android": {
+        "gradleCommand": ":app:assembleDebug"
+      }
+    },
+    "preview": {
+      "bun": "1.4.0",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_NO_DOTENV": "1",
+        "EXPO_PUBLIC_REQUIRE_LOGIN": "false"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "bun": "1.4.0",
       "distribution": "store",
@@ -15,13 +40,22 @@
         "EXPO_PUBLIC_API_URL": "https://api.hisaab.sajaldbansal.com",
         "EXPO_PUBLIC_REQUIRE_LOGIN": "true"
       },
-      "android": { "buildType": "app-bundle" },
-      "ios": { "simulator": false }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "simulator": false
+      }
     },
     "direct": {
       "extends": "production",
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     }
+  },
+  "submit": {
+    "production": {}
   }
 }

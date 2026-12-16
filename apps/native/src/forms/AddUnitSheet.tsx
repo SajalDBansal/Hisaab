@@ -30,6 +30,7 @@ import {
   SelectField,
   TextField,
   Txt,
+  KeyboardSpace,
 } from "@/components";
 import { useAddUnit, useSetUnitEnabled, useUnits } from "@/data/queries";
 import { colors, radius, space, touch } from "@/theme";
@@ -143,178 +144,183 @@ export function AddUnitSheet({
       animationType="slide"
       onRequestClose={step === "codes" ? () => setStep("form") : close}
     >
-      <Pressable
-        style={styles.overlay}
-        onPress={close}
-        accessibilityLabel="Close"
-      />
-      <View
-        style={[
-          styles.sheet,
-          { paddingBottom: Math.max(insets.bottom, space.lg) },
-        ]}
-      >
-        <View style={styles.handle} />
+      <KeyboardSpace>
+        <Pressable
+          style={styles.overlay}
+          onPress={close}
+          accessibilityLabel="Close"
+        />
+        <View
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, space.lg) },
+          ]}
+        >
+          <View style={styles.handle} />
 
-        {step === "form" ? (
-          <>
-            <View style={styles.titleRow}>
-              <Txt variant="heading" style={styles.title}>
-                Add a unit
-              </Txt>
-              <IconButton icon="x" label="Close" onPress={close} />
-            </View>
-
-            <ScrollView
-              style={{ flexGrow: 0 }}
-              contentContainerStyle={{ gap: space.lg, paddingBottom: space.xs }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {ready.length > 0 ? (
-                <View style={{ gap: space.sm }}>
-                  <View>
-                    <Txt variant="label" tone="charcoal">
-                      Ready to use
-                    </Txt>
-                    <Txt variant="caption" tone="body">
-                      Tap one to switch it on — no typing needed
-                    </Txt>
-                  </View>
-                  <View style={styles.wrap}>
-                    {ready.map((u) => (
-                      <Chip
-                        key={u.name}
-                        label={u.name}
-                        onPress={() => pickExisting(u)}
-                      />
-                    ))}
-                  </View>
-                  <View style={styles.dividerRow}>
-                    <View style={styles.divider} />
-                    <Txt variant="caption" tone="body">
-                      or make your own
-                    </Txt>
-                    <View style={styles.divider} />
-                  </View>
-                </View>
-              ) : null}
-
-              <View style={styles.row}>
-                <TextField
-                  label="Unit name"
-                  value={name}
-                  onChangeText={setName}
-                  placeholder="e.g. Tray, Roll, Sheet"
-                  error={message}
-                />
-              </View>
-
-              <View style={{ gap: space.xs }}>
-                <View style={styles.row}>
-                  <SelectField
-                    label="GST unit code (for GSTR-1)"
-                    value={codeLabel(uqc)}
-                    onPress={() => setStep("codes")}
-                  />
-                </View>
-                <Txt variant="caption" tone="body">
-                  {pickedCode
-                    ? "Chosen by you."
-                    : "Picked from the name. Not sure? OTH (Others) is fine."}
+          {step === "form" ? (
+            <>
+              <View style={styles.titleRow}>
+                <Txt variant="heading" style={styles.title}>
+                  Add a unit
                 </Txt>
+                <IconButton icon="x" label="Close" onPress={close} />
               </View>
 
-              {sameCode ? (
-                <View style={styles.hint}>
-                  <Txt variant="small" style={{ flex: 1 }}>
-                    You already have{" "}
-                    <Txt variant="small" style={{ fontWeight: "600" }}>
-                      {sameCode.name}
-                    </Txt>{" "}
-                    for {uqc}
-                    {sameCode.enabled ? "." : " (switched off)."}
-                  </Txt>
-                  <Button
-                    label={sameCode.enabled ? "Use it" : "Switch on"}
-                    size="sm"
-                    onPress={() => pickExisting(sameCode)}
-                    loading={switchOn.isPending}
+              <ScrollView
+                style={{ flexGrow: 0 }}
+                contentContainerStyle={{
+                  gap: space.lg,
+                  paddingBottom: space.xs,
+                }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {ready.length > 0 ? (
+                  <View style={{ gap: space.sm }}>
+                    <View>
+                      <Txt variant="label" tone="charcoal">
+                        Ready to use
+                      </Txt>
+                      <Txt variant="caption" tone="body">
+                        Tap one to switch it on — no typing needed
+                      </Txt>
+                    </View>
+                    <View style={styles.wrap}>
+                      {ready.map((u) => (
+                        <Chip
+                          key={u.name}
+                          label={u.name}
+                          onPress={() => pickExisting(u)}
+                        />
+                      ))}
+                    </View>
+                    <View style={styles.dividerRow}>
+                      <View style={styles.divider} />
+                      <Txt variant="caption" tone="body">
+                        or make your own
+                      </Txt>
+                      <View style={styles.divider} />
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={styles.row}>
+                  <TextField
+                    label="Unit name"
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="e.g. Tray, Roll, Sheet"
+                    error={message}
                   />
                 </View>
-              ) : null}
-            </ScrollView>
 
-            <Button
-              label="Add unit"
-              variant="primary"
-              onPress={save}
-              loading={add.isPending}
-              block
-            />
-          </>
-        ) : (
-          <>
-            <View style={styles.titleRow}>
-              <IconButton
-                icon="chevron-left"
-                label="Back"
-                onPress={() => setStep("form")}
+                <View style={{ gap: space.xs }}>
+                  <View style={styles.row}>
+                    <SelectField
+                      label="GST unit code (for GSTR-1)"
+                      value={codeLabel(uqc)}
+                      onPress={() => setStep("codes")}
+                    />
+                  </View>
+                  <Txt variant="caption" tone="body">
+                    {pickedCode
+                      ? "Chosen by you."
+                      : "Picked from the name. Not sure? OTH (Others) is fine."}
+                  </Txt>
+                </View>
+
+                {sameCode ? (
+                  <View style={styles.hint}>
+                    <Txt variant="small" style={{ flex: 1 }}>
+                      You already have{" "}
+                      <Txt variant="small" style={{ fontWeight: "600" }}>
+                        {sameCode.name}
+                      </Txt>{" "}
+                      for {uqc}
+                      {sameCode.enabled ? "." : " (switched off)."}
+                    </Txt>
+                    <Button
+                      label={sameCode.enabled ? "Use it" : "Switch on"}
+                      size="sm"
+                      onPress={() => pickExisting(sameCode)}
+                      loading={switchOn.isPending}
+                    />
+                  </View>
+                ) : null}
+              </ScrollView>
+
+              <Button
+                label="Add unit"
+                variant="primary"
+                onPress={save}
+                loading={add.isPending}
+                block
               />
-              <Txt variant="heading" style={styles.title}>
-                GST unit code
-              </Txt>
-              <IconButton icon="x" label="Close" onPress={close} />
-            </View>
-            <View style={styles.search}>
-              <Icon name="search" size={18} color={colors.body} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search code or name"
-                placeholderTextColor={colors.mute}
-                accessibilityLabel="Search GST unit codes"
-                style={{
-                  flex: 1,
-                  fontSize: 15,
-                  color: colors.ink,
-                  minHeight: 40,
-                }}
-              />
-            </View>
-            <FlatList
-              data={codes}
-              keyExtractor={(c) => c.code}
-              keyboardShouldPersistTaps="handled"
-              style={{ maxHeight: 420 }}
-              renderItem={({
-                item,
-                index,
-              }: {
-                item: (typeof UQC_CODES)[number];
-                index: number;
-              }) => (
-                <ListRow
-                  title={item.code}
-                  subtitle={item.label}
-                  right={
-                    item.code === uqc ? (
-                      <Icon name="check" size={18} />
-                    ) : undefined
-                  }
-                  onPress={() => {
-                    setPickedCode(item.code);
-                    // Picking the code first fills the name, so nothing else is needed
-                    if (!name.trim()) setName(nameFromCode(item.code));
-                    setSearch("");
-                    setStep("form");
-                  }}
-                  last={index === codes.length - 1}
+            </>
+          ) : (
+            <>
+              <View style={styles.titleRow}>
+                <IconButton
+                  icon="chevron-left"
+                  label="Back"
+                  onPress={() => setStep("form")}
                 />
-              )}
-            />
-          </>
-        )}
-      </View>
+                <Txt variant="heading" style={styles.title}>
+                  GST unit code
+                </Txt>
+                <IconButton icon="x" label="Close" onPress={close} />
+              </View>
+              <View style={styles.search}>
+                <Icon name="search" size={18} color={colors.body} />
+                <TextInput
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Search code or name"
+                  placeholderTextColor={colors.mute}
+                  accessibilityLabel="Search GST unit codes"
+                  style={{
+                    flex: 1,
+                    fontSize: 15,
+                    color: colors.ink,
+                    minHeight: 40,
+                  }}
+                />
+              </View>
+              <FlatList
+                data={codes}
+                keyExtractor={(c) => c.code}
+                keyboardShouldPersistTaps="handled"
+                style={{ maxHeight: 420 }}
+                renderItem={({
+                  item,
+                  index,
+                }: {
+                  item: (typeof UQC_CODES)[number];
+                  index: number;
+                }) => (
+                  <ListRow
+                    title={item.code}
+                    subtitle={item.label}
+                    right={
+                      item.code === uqc ? (
+                        <Icon name="check" size={18} />
+                      ) : undefined
+                    }
+                    onPress={() => {
+                      setPickedCode(item.code);
+                      // Picking the code first fills the name, so nothing else is needed
+                      if (!name.trim()) setName(nameFromCode(item.code));
+                      setSearch("");
+                      setStep("form");
+                    }}
+                    last={index === codes.length - 1}
+                  />
+                )}
+              />
+            </>
+          )}
+        </View>
+      </KeyboardSpace>
     </Modal>
   );
 }

@@ -5,7 +5,15 @@
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Chip, IconButton, Notice, TextField, Txt } from "@/components";
+import {
+  Button,
+  Chip,
+  IconButton,
+  KeyboardSpace,
+  Notice,
+  TextField,
+  Txt,
+} from "@/components";
 import { useCancelVoucher } from "@/data/queries";
 import { colors, radius, space } from "@/theme";
 
@@ -59,64 +67,66 @@ export function CancelSheet({
       animationType="slide"
       onRequestClose={close}
     >
-      <Pressable
-        style={styles.overlay}
-        onPress={close}
-        accessibilityLabel="Close"
-      />
-      <View
-        style={[
-          styles.sheet,
-          { paddingBottom: Math.max(insets.bottom, space.lg) },
-        ]}
-      >
-        <View style={styles.handle} />
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Txt variant="heading" style={{ flex: 1, fontSize: 20 }}>
-            Cancel {number}?
-          </Txt>
-          <IconButton icon="x" label="Close" onPress={close} />
-        </View>
-        <Txt variant="small" tone="body">
-          It keeps its number but stops counting in balances, stock, tax and
-          reports. This can't be undone.
-        </Txt>
-        <View style={{ gap: space.sm }}>
-          <Txt variant="label" tone="charcoal">
-            Reason
-          </Txt>
-          <View
-            style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
-          >
-            {REASONS.map((r) => (
-              <Chip
-                key={r}
-                label={r}
-                selected={reason === r}
-                onPress={() => setReason(r)}
-              />
-            ))}
-          </View>
-          {reason === "Other" ? (
-            <View style={{ flexDirection: "row" }}>
-              <TextField
-                label="Write the reason"
-                value={other}
-                onChangeText={setOther}
-              />
-            </View>
-          ) : null}
-        </View>
-        {cancel.error ? <Notice text={cancel.error.message} /> : null}
-        <Button
-          label="Cancel this voucher"
-          variant="danger"
-          onPress={confirm}
-          loading={cancel.isPending}
-          disabled={!text}
-          block
+      <KeyboardSpace>
+        <Pressable
+          style={styles.overlay}
+          onPress={close}
+          accessibilityLabel="Close"
         />
-      </View>
+        <View
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, space.lg) },
+          ]}
+        >
+          <View style={styles.handle} />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Txt variant="heading" style={{ flex: 1, fontSize: 20 }}>
+              Cancel {number}?
+            </Txt>
+            <IconButton icon="x" label="Close" onPress={close} />
+          </View>
+          <Txt variant="small" tone="body">
+            It keeps its number but stops counting in balances, stock, tax and
+            reports. This can't be undone.
+          </Txt>
+          <View style={{ gap: space.sm }}>
+            <Txt variant="label" tone="charcoal">
+              Reason
+            </Txt>
+            <View
+              style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
+            >
+              {REASONS.map((r) => (
+                <Chip
+                  key={r}
+                  label={r}
+                  selected={reason === r}
+                  onPress={() => setReason(r)}
+                />
+              ))}
+            </View>
+            {reason === "Other" ? (
+              <View style={{ flexDirection: "row" }}>
+                <TextField
+                  label="Write the reason"
+                  value={other}
+                  onChangeText={setOther}
+                />
+              </View>
+            ) : null}
+          </View>
+          {cancel.error ? <Notice text={cancel.error.message} /> : null}
+          <Button
+            label="Cancel this voucher"
+            variant="danger"
+            onPress={confirm}
+            loading={cancel.isPending}
+            disabled={!text}
+            block
+          />
+        </View>
+      </KeyboardSpace>
     </Modal>
   );
 }
