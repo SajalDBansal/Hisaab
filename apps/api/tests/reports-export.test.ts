@@ -252,6 +252,27 @@ test(
       const badMonth = await call("GET", "/v1/gst/gstr1/download?month=2026-1");
       assert.equal(badMonth.statusCode, 400, badMonth.body);
 
+      // Tally XML (doc 37, T66): the sale above as a Sales voucher.
+      const tally = await ok<{
+        fileName: string;
+        xml: string;
+        vouchers: number;
+        warnings: string[];
+      }>(
+        "GET",
+        `/v1/reports/tally/download?from=${current.fyStart}&to=${today}&part=both`,
+      );
+      assert.ok(tally.vouchers >= 1);
+      assert.match(tally.xml, /<REPORTNAME>Vouchers<\/REPORTNAME>/);
+      assert.match(tally.xml, /<VOUCHER [^>]*VCHTYPE="Sales"/);
+      assert.match(tally.xml, /<LEDGER NAME="Output CGST">/);
+      assert.deepEqual(tally.warnings, []);
+      const backwards = await call(
+        "GET",
+        `/v1/reports/tally/download?from=${today}&to=2000-01-01`,
+      );
+      assert.equal(backwards.statusCode, 400, backwards.body);
+
       // A rate on any other report is refused.
       const refused = await call("POST", "/v1/reports/export", {
         report: "sales-register",

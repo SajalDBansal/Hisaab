@@ -13,6 +13,8 @@ import {
   TrialBalance,
   ReportRequest,
   ReportDocument,
+  TallyExport,
+  TallyExportQuery,
 } from "@repo/contracts";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -39,6 +41,23 @@ export async function reportRoutes(app: FastifyInstance, options: { db: Db }) {
         req.body,
         req.firm.role,
       );
+    },
+  );
+
+  // Tally XML (doc 37, T66): the whole ledger, so the accounts right.
+  // Not batched or cached offline: "/download" is excluded from batched reads.
+  typed.get(
+    "/reports/tally/download",
+    {
+      preHandler: app.inFirm("accounts"),
+      schema: {
+        querystring: TallyExportQuery,
+        response: { 200: TallyExport },
+      },
+    },
+    async (req, reply) => {
+      reply.header("Cache-Control", "no-store");
+      return reportsService.tallyXml(db, req.firm.id, req.query, req.firm.role);
     },
   );
 

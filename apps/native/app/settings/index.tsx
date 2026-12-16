@@ -88,6 +88,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "reports",
       },
       {
+        title: "Export to Tally",
+        note: "Masters and vouchers as a Tally XML file",
+        icon: "share",
+        href: "/settings/tally",
+        needs: "accounts",
+      },
+      {
         title: "Customise dashboard",
         note: "Choose and order the cards on Home",
         icon: "sliders",

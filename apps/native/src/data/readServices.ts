@@ -86,6 +86,8 @@ export function readServices({ request, pages }: Client) {
         ),
       stock: (tax) =>
         request(`/reports/stock${queryString({ tax })}`, c.StockSummary),
+      tallyXml: (input) =>
+        request(`/reports/tally/download${queryString(input)}`, c.TallyExport),
     } satisfies Services["reportService"],
     accountService: {
       list: () => request("/accounts/masters", z.array(c.CustomAccount)),
