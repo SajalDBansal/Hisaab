@@ -189,7 +189,7 @@ async function current(db: Db, actor: OperationActor, input: OperationInput) {
         await requireVoucherRead(db, actor.firmId, actor.role, id, actor.id);
         return vouchersService.get(db, actor.firmId, id);
       case "parties":
-        return readParty(db, actor.firmId, id, actor.role);
+        return readParty(db, actor.firmId, id, actor.role, actor.id);
       case "items": {
         const row = await itemsRepo.get(db, actor.firmId, id);
         return row ? toItemRow(row) : null;

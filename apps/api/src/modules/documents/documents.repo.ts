@@ -14,26 +14,37 @@ import {
   gt,
   ne,
 } from "drizzle-orm";
-import { can, type DocumentFilters, type Role } from "@repo/core";
+import { can, roleFlag, type DocumentFilters, type Role } from "@repo/core";
 import { schema, type Db } from "@repo/backend/db/client";
 import { canReadBooks, readableVoucherTypes } from "../../lib/read-permissions";
 import { THUMBNAIL_MAX_BYTES } from "../../lib/storage";
 
-const { documents, parties, vouchers, postings } = schema;
+const { documents, parties, vouchers, postings, salespersons } = schema;
+
+/** Who is asking: documents follow the entry they are attached to. */
+export type DocumentReader = { role: Role; userId: string };
 
 const live = (firmId: string) =>
   and(eq(documents.firmId, firmId), isNull(documents.deletedAt));
 
 // Voucher restrictions take precedence over a secondary party link.
-export function readableDocument(firmId: string, role: Role) {
+export function readableDocument(
+  firmId: string,
+  { role, userId }: DocumentReader,
+) {
   if (canReadBooks(role)) return undefined;
   if (!can(role, "sales")) return sql`false`;
   const customer = sql`exists (select 1 from ${parties}
     where ${parties.id} = ${documents.partyId} and ${parties.firmId} = ${firmId}
     and ${parties.type} = 'customer')`;
+  const own = roleFlag(role, "ownRecordsOnly")
+    ? sql`and (${vouchers.createdBy} = ${userId} or exists (select 1 from ${salespersons}
+      where ${salespersons.id} = ${vouchers.salespersonId}
+      and ${salespersons.firmId} = ${firmId} and ${salespersons.userId} = ${userId}))`
+    : sql``;
   const voucher = sql`exists (select 1 from ${vouchers}
     where ${vouchers.id} = ${documents.voucherId} and ${vouchers.firmId} = ${firmId}
-    and ${inArray(vouchers.type, readableVoucherTypes(role))})`;
+    and ${inArray(vouchers.type, readableVoucherTypes(role))} ${own})`;
   return and(
     isNull(documents.accountKey),
     or(isNull(documents.partyId), customer),
@@ -42,7 +53,7 @@ export function readableDocument(firmId: string, role: Role) {
 }
 
 export const documentsRepo = {
-  async canRead(db: Db, firmId: string, id: string, role: Role) {
+  async canRead(db: Db, firmId: string, id: string, reader: DocumentReader) {
     // Sync must authorize deleted rows too so permitted clients receive their tombstones.
     const [row] = await db
       .select({ id: documents.id })
@@ -51,7 +62,7 @@ export const documentsRepo = {
         and(
           eq(documents.firmId, firmId),
           eq(documents.id, id),
-          readableDocument(firmId, role),
+          readableDocument(firmId, reader),
         ),
       );
     return !!row;
@@ -60,7 +71,7 @@ export const documentsRepo = {
   async list(
     db: Db,
     firmId: string,
-    role: Role,
+    reader: DocumentReader,
     filters: DocumentFilters = {},
   ) {
     const date =
@@ -91,7 +102,7 @@ export const documentsRepo = {
       .where(
         and(
           live(firmId),
-          readableDocument(firmId, role),
+          readableDocument(firmId, reader),
           isNotNull(documents.readyAt),
           filters.kinds?.length
             ? inArray(documents.kind, filters.kinds)
@@ -131,14 +142,14 @@ export const documentsRepo = {
       .orderBy(desc(documents.uploadedOn), desc(documents.id));
   },
 
-  async folders(db: Db, firmId: string, role: Role) {
+  async folders(db: Db, firmId: string, reader: DocumentReader) {
     const rows = await db
       .selectDistinct({ folder: documents.folder })
       .from(documents)
       .where(
         and(
           live(firmId),
-          readableDocument(firmId, role),
+          readableDocument(firmId, reader),
           isNotNull(documents.readyAt),
         ),
       );
@@ -172,7 +183,7 @@ export const documentsRepo = {
     db: Db,
     firmId: string,
     id: string,
-    role?: Role,
+    reader?: DocumentReader,
     includeDeleted = false,
   ) {
     const [row] = await db
@@ -182,7 +193,7 @@ export const documentsRepo = {
         and(
           includeDeleted ? eq(documents.firmId, firmId) : live(firmId),
           eq(documents.id, id),
-          role ? readableDocument(firmId, role) : undefined,
+          reader ? readableDocument(firmId, reader) : undefined,
         ),
       );
     return row;

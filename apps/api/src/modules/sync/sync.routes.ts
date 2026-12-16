@@ -22,7 +22,8 @@ export async function syncRoutes(app: FastifyInstance, options: { db: Db }) {
         response: { 200: SyncChanges },
       },
     },
-    async (req) => syncService.pull(db, req.firm.id, req.query, req.firm.role),
+    async (req) =>
+      syncService.pull(db, req.firm.id, req.query, req.firm.role, req.user.id),
   );
 
   typed.post(

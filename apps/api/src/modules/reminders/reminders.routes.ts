@@ -13,7 +13,7 @@ import {
   today,
 } from "@repo/core";
 import { eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
@@ -22,8 +22,14 @@ import { AppError } from "@repo/backend/lib/app-error";
 import { notFound } from "@repo/backend/modules/masters/shared";
 import { notificationsRepo } from "@repo/backend/modules/notifications/notifications.repo";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
+import { onlyOwnBills, ownVoucherIds } from "../../lib/read-permissions";
 
-async function reminder(db: Db, firmId: string, partyId: string) {
+async function reminder(
+  db: Db,
+  firmId: string,
+  partyId: string,
+  own: Set<string> | null,
+) {
   const books = await loadReportBooks(db, firmId);
   const party = books.parties.find((p) => p.id === partyId);
   if (!party) throw notFound("party");
@@ -37,7 +43,10 @@ async function reminder(db: Db, firmId: string, partyId: string) {
       firm: books.firm,
       partyName: party.name,
       balance,
-      openBills: openBills(collectionBills(party, books.vouchers, today())),
+      openBills: onlyOwnBills(
+        openBills(collectionBills(party, books.vouchers, today())),
+        own,
+      ),
       upiId: books.invoiceSettings.bankAccount?.upiId,
     }),
   };
@@ -45,6 +54,8 @@ async function reminder(db: Db, firmId: string, partyId: string) {
 
 export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
   const typed = app.withTypeProvider<ZodTypeProvider>();
+  const ownOf = (req: FastifyRequest) =>
+    ownVoucherIds(db, req.firm.id, req.firm.role, req.user.id);
   typed.get(
     "/settings/reminders",
     {
@@ -81,12 +92,14 @@ export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
     },
     async (req) => {
       const b = await notificationsRepo.books(db, req.firm.id);
+      const own = await ownOf(req);
       return dueReminders(
         b.parties,
         b.vouchers,
         b.reminders,
         today(),
         b.remindedOn,
+        (bills) => onlyOwnBills(bills, own),
       );
     },
   );
@@ -97,7 +110,7 @@ export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
       preHandler: app.inFirm("sales"),
       schema: { params: IdParams, response: { 200: PaymentReminder } },
     },
-    async (req) => reminder(db, req.firm.id, req.params.id),
+    async (req) => reminder(db, req.firm.id, req.params.id, await ownOf(req)),
   );
 
   // The client calls this only after the user confirms sending, not merely opening WhatsApp.
@@ -111,7 +124,12 @@ export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
       },
     },
     async (req) => {
-      const due = await reminder(db, req.firm.id, req.params.id);
+      const due = await reminder(
+        db,
+        req.firm.id,
+        req.params.id,
+        await ownOf(req),
+      );
       const row = {
         firmId: req.firm.id,
         partyId: req.params.id,

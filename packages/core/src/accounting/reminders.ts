@@ -59,6 +59,8 @@ export function dueReminders(
   settings: ReminderSettings,
   todayIso: ISODate,
   remindedOn: Record<ID, ISODate>,
+  /** Leaves out bills the reader may not see; totals stay the customer's. */
+  visible: (bills: Bill[]) => Bill[] = (bills) => bills,
 ): ReminderDue[] {
   if (!settings.enabled) return [];
   const out: ReminderDue[] = [];
@@ -70,7 +72,7 @@ export function dueReminders(
     const pending = bills.reduce((s, b) => s + b.pending, 0);
     if (pending <= 0 || pending < settings.minAmount) continue;
     // Sent recently before the due date? Don't send the "before" one again.
-    const hits = bills
+    const hits = visible(bills)
       .map((b) => ({ b, reason: billReason(b, settings, todayIso, lastSent) }))
       .filter(
         (h): h is { b: Bill; reason: ReminderReason } =>

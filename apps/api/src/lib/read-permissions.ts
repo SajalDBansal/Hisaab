@@ -65,6 +65,19 @@ export async function requireVoucherRead(
     throw forbiddenRead();
 }
 
+/** The same check as a yes or no, for feeds that skip what the caller can't see. */
+export async function canReadEntry(
+  ...args: Parameters<typeof requireVoucherRead>
+) {
+  try {
+    await requireVoucherRead(...args);
+    return true;
+  } catch (error) {
+    if (error instanceof AppError) return false;
+    throw error;
+  }
+}
+
 /** The salespersons linked to this login (doc 37, T10), for "own records only". */
 export async function ownSalespersonIds(
   db: Pick<Db, "select">,
@@ -136,6 +149,15 @@ export function onlyOwn<T extends { id?: string; voucher?: { id: string } }>(
     ? rows.filter((row) => own.has(row.voucher?.id ?? row.id ?? ""))
     : rows;
 }
+
+/** Bills the caller may see. Opening balances aren't anyone's entry, so they stay. */
+export const onlyOwnBills = <T extends { id: string }>(
+  bills: T[],
+  own: Set<string> | null,
+) =>
+  own
+    ? bills.filter((b) => own.has(b.id) || b.id.startsWith("opening"))
+    : bills;
 
 export const canReadParty = (role: Role, type: "customer" | "supplier") =>
   canReadBooks(role) || (can(role, "sales") && type === "customer");

@@ -1,12 +1,12 @@
 import type { StoredDocument, UploadRequest } from "@repo/contracts";
-import { today, can, type Role, type DocumentFilters } from "@repo/core";
+import { today, can, type DocumentFilters } from "@repo/core";
 import { v7 as uuidv7 } from "uuid";
 import type { Db } from "@repo/backend/db/client";
 import { AppError } from "@repo/backend/lib/app-error";
-import { canReadBooks } from "../../lib/read-permissions";
+import { canReadBooks, requireVoucherRead } from "../../lib/read-permissions";
 import { documentKey, type FileStorage } from "../../lib/storage";
 import { notFound } from "@repo/backend/modules/masters/shared";
-import { documentsRepo } from "./documents.repo";
+import { documentsRepo, type DocumentReader } from "./documents.repo";
 import { savedReservationId } from "./documents.receipts";
 import { scheduleDocumentCleanup } from "@repo/backend/modules/documents/cleanup";
 import { requireRight } from "../vouchers/vouchers.service";
@@ -55,7 +55,7 @@ async function checkLinks(
   db: Db,
   firmId: string,
   input: UploadRequest,
-  role: Role,
+  reader: DocumentReader,
 ) {
   if (
     input.partyId &&
@@ -67,7 +67,14 @@ async function checkLinks(
     : undefined;
   if (input.voucherId && !voucher) throw notFound("voucher");
   if (voucher) {
-    requireRight(role, voucher.type, "edit");
+    requireRight(reader.role, voucher.type, "edit");
+    await requireVoucherRead(
+      db,
+      firmId,
+      reader.role,
+      voucher.id,
+      reader.userId,
+    );
     if (input.partyId && input.partyId !== voucher.partyId)
       throw new AppError(
         "INVALID_LINK",
@@ -82,7 +89,7 @@ async function checkLinks(
     )
   )
     throw notFound("account");
-  if (input.accountKey && !can(role, "accounts"))
+  if (input.accountKey && !can(reader.role, "accounts"))
     throw new AppError(
       "FORBIDDEN",
       "Your role cannot attach account documents.",
@@ -95,7 +102,7 @@ async function editable(
   db: Db,
   firmId: string,
   id: string,
-  role: Role,
+  reader: DocumentReader,
   includeDeleted = false,
 ) {
   const row = await documentsRepo.get(
@@ -107,8 +114,8 @@ async function editable(
   );
   if (!row) throw notFound("document");
   if (
-    !canReadBooks(role) &&
-    !(await documentsRepo.get(db, firmId, id, role, includeDeleted))
+    !canReadBooks(reader.role) &&
+    !(await documentsRepo.get(db, firmId, id, reader, includeDeleted))
   )
     throw new AppError(
       "FORBIDDEN",
@@ -122,8 +129,8 @@ async function editable(
       row.voucherId,
     );
     if (!voucher) throw notFound("voucher");
-    requireRight(role, voucher.type, "edit");
-  } else if (!can(role, "settings") && !can(role, "accounts")) {
+    requireRight(reader.role, voucher.type, "edit");
+  } else if (!can(reader.role, "settings") && !can(reader.role, "accounts")) {
     throw new AppError(
       "FORBIDDEN",
       "Only the owner or accountant can change library documents.",
@@ -158,7 +165,7 @@ async function reserveAgain(
   db: Db,
   firmId: string,
   id: string,
-  role: Role,
+  reader: DocumentReader,
   options: DocumentOptions,
   allowReady = false,
 ) {
@@ -166,7 +173,7 @@ async function reserveAgain(
   return db.transaction(async (tx) => {
     await lockDocumentFirm(tx, firmId, id);
     const connection = tx as unknown as Db;
-    const row = await editable(connection, firmId, id, role);
+    const row = await editable(connection, firmId, id, reader);
     if (row.readyAt) {
       if (allowReady) return row;
       throw new AppError(
@@ -186,15 +193,17 @@ export const documentsService = {
   async list(
     db: Db,
     firmId: string,
-    role: Role,
+    reader: DocumentReader,
     filters: DocumentFilters = {},
   ) {
-    return (await documentsRepo.list(db, firmId, role, filters)).map((row) => ({
-      ...toStoredDocument(row.document),
-      partyName: row.partyName ?? undefined,
-      voucherNumber: row.voucherNumber ?? undefined,
-      entryDate: row.entryDate ?? undefined,
-    }));
+    return (await documentsRepo.list(db, firmId, reader, filters)).map(
+      (row) => ({
+        ...toStoredDocument(row.document),
+        partyName: row.partyName ?? undefined,
+        voucherNumber: row.voucherNumber ?? undefined,
+        entryDate: row.entryDate ?? undefined,
+      }),
+    );
   },
 
   async uploadTicket(
@@ -202,7 +211,7 @@ export const documentsService = {
     storage: FileStorage,
     firmId: string,
     input: UploadRequest,
-    role: Role,
+    reader: DocumentReader,
     options: UploadOptions = {},
   ) {
     const limits = DocumentLimits.parse(options.limits ?? {});
@@ -216,8 +225,12 @@ export const documentsService = {
         const seen = await replayOf<unknown>(tx, request.userId, request.idem);
         if (seen) return savedReservationId(seen);
       }
-      const partyId = await checkLinks(connection, firmId, input, role);
-      if (!input.voucherId && !can(role, "settings") && !can(role, "accounts"))
+      const partyId = await checkLinks(connection, firmId, input, reader);
+      if (
+        !input.voucherId &&
+        !can(reader.role, "settings") &&
+        !can(reader.role, "accounts")
+      )
         throw new AppError(
           "FORBIDDEN",
           "Attach documents through an entry, or ask the owner to add library documents.",
@@ -253,7 +266,7 @@ export const documentsService = {
     });
     return uploadResponse(
       storage,
-      await reserveAgain(db, firmId, id, role, options, true),
+      await reserveAgain(db, firmId, id, reader, options, true),
     );
   },
 
@@ -262,14 +275,14 @@ export const documentsService = {
     storage: FileStorage,
     firmId: string,
     id: string,
-    role: Role,
+    reader: DocumentReader,
     options: DocumentOptions = {},
   ) {
     // Serialize confirmation and deletion so a deleted document cannot be resurrected.
     return db.transaction(async (tx) => {
       await lockDocumentFirm(tx, firmId, id);
       const connection = tx as unknown as Db;
-      const row = await editable(connection, firmId, id, role);
+      const row = await editable(connection, firmId, id, reader);
       if (row.readyAt) return toStoredDocument(row);
       if (!row.s3Key || !row.contentType)
         throw new AppError(
@@ -311,12 +324,12 @@ export const documentsService = {
     storage: FileStorage,
     firmId: string,
     id: string,
-    role: Role,
+    reader: DocumentReader,
     options: DocumentOptions = {},
   ) {
     return uploadResponse(
       storage,
-      await reserveAgain(db, firmId, id, role, options),
+      await reserveAgain(db, firmId, id, reader, options),
     );
   },
 
@@ -324,10 +337,10 @@ export const documentsService = {
     db: Db,
     firmId: string,
     id: string,
-    role: Role,
+    reader: DocumentReader,
     patch: { folder: string; note?: string },
   ) {
-    await editable(db, firmId, id, role);
+    await editable(db, firmId, id, reader);
     const row = await documentsRepo.update(db, firmId, id, patch, true);
     if (!row) throw notFound("document");
     return toStoredDocument(row);
@@ -338,10 +351,10 @@ export const documentsService = {
     storage: FileStorage,
     firmId: string,
     id: string,
-    role: Role,
+    reader: DocumentReader,
     thumbnail = false,
   ) {
-    const row = await documentsRepo.get(db, firmId, id, role);
+    const row = await documentsRepo.get(db, firmId, id, reader);
     if (!row?.s3Key || !row.readyAt) throw notFound("document");
     const key = thumbnail ? row.thumbnailKey : row.s3Key;
     if (!key) throw notFound("thumbnail");
@@ -354,12 +367,12 @@ export const documentsService = {
     _storage: FileStorage,
     firmId: string,
     id: string,
-    role: Role,
+    reader: DocumentReader,
   ) {
     await db.transaction(async (tx) => {
       await lockDocumentFirm(tx, firmId, id);
       const connection = tx as unknown as Db;
-      const row = await editable(connection, firmId, id, role, true);
+      const row = await editable(connection, firmId, id, reader, true);
       if (row.deletedAt) return;
       const deletedAt = new Date();
       await documentsRepo.softDelete(connection, firmId, id, deletedAt);

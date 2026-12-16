@@ -1,5 +1,4 @@
 import { and, asc, eq, gt, sql } from "drizzle-orm";
-import type { VoucherType } from "@repo/core";
 import { schema, type Db } from "@repo/backend/db/client";
 import { loadOpeningBills } from "@repo/backend/modules/imports/imports.opening-bills";
 import {
@@ -19,20 +18,6 @@ export const syncRepo = {
       .where(eq(changeLog.firmId, firmId));
     return Number(row?.seq ?? 0);
   },
-  async voucherType(
-    db: Db,
-    firmId: string,
-    id: string,
-  ): Promise<VoucherType | undefined> {
-    const [row] = await db
-      .select({ type: schema.vouchers.type })
-      .from(schema.vouchers)
-      .where(
-        and(eq(schema.vouchers.firmId, firmId), eq(schema.vouchers.id, id)),
-      );
-    return row?.type;
-  },
-
   async changes(db: Db, firmId: string, since: number, limit: number) {
     return db
       .select()

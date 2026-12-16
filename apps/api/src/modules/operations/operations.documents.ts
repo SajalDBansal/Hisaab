@@ -93,12 +93,10 @@ export function lookupDocumentReservation(
       };
     const id = reservationId(actor.firmId, body, receipt);
     if (
-      !(await documentsRepo.canRead(
-        tx as unknown as Db,
-        actor.firmId,
-        id,
-        actor.role,
-      ))
+      !(await documentsRepo.canRead(tx as unknown as Db, actor.firmId, id, {
+        role: actor.role,
+        userId: actor.id,
+      }))
     )
       throw new AppError(
         "RESERVATION_UNAVAILABLE",
