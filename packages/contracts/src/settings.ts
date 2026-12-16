@@ -121,6 +121,9 @@ export const ReminderSettings = z.object({
   onDueDate: z.boolean(),
   repeatEvery: z.number().int().min(0).max(60),
   minAmount: NonNegativePaise,
+  // Email channel (doc 37, T64): the worker emails due reminders itself.
+  emailEnabled: z.boolean().optional(),
+  attachStatement: z.boolean().optional(),
 });
 
 export type InvoiceSettings = z.infer<typeof InvoiceSettings>;
@@ -156,6 +159,8 @@ export const FeatureKey = z.enum([
   "jobWork",
   "payroll",
   "tcs",
+  "aiScan",
+  "portal",
 ]);
 export const FirmFeatures = z.object({
   godowns: z.boolean(),
@@ -165,6 +170,8 @@ export const FirmFeatures = z.object({
   jobWork: z.boolean(),
   payroll: z.boolean(),
   tcs: z.boolean(),
+  aiScan: z.boolean(),
+  portal: z.boolean(),
 });
 /** A change: only the switches sent are changed; an unknown switch is refused. */
 export const FirmFeaturesUpdate = FirmFeatures.partial().strict();

@@ -70,3 +70,24 @@ export const ReportDocument = z.object({
 });
 export type ReportRequest = z.infer<typeof ReportRequest>;
 export type ReportDocument = z.infer<typeof ReportDocument>;
+
+/** Tally export (doc 37, T66): the period and what to include. */
+export const TallyExportQuery = z
+  .object({
+    from: IsoDate,
+    to: IsoDate,
+    part: z.enum(["masters", "vouchers", "both"]).default("both"),
+  })
+  .refine((q) => q.from <= q.to, {
+    message: "The period ends before it starts.",
+    path: ["to"],
+  });
+export const TallyExport = z.object({
+  fileName: z.string(),
+  xml: z.string(),
+  masters: z.number().int(),
+  vouchers: z.number().int(),
+  warnings: z.array(z.string()),
+});
+export type TallyExportQuery = z.infer<typeof TallyExportQuery>;
+export type TallyExport = z.infer<typeof TallyExport>;

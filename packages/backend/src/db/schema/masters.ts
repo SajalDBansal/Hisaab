@@ -47,6 +47,10 @@ export const parties = pgTable(
     name: text("name").notNull(),
     type: partyType("type").notNull(),
     phone: text("phone").notNull().default(""),
+    // For emailed bills and reminders (doc 37, T14); null = none.
+    email: text("email"),
+    // false = never send this party automatic reminders (T64).
+    autoReminders: boolean("auto_reminders").notNull().default(true),
     city: text("city").notNull().default(""),
     stateCode: text("state_code").notNull(),
     gstin: text("gstin"),

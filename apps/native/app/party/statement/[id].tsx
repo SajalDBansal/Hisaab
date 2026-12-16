@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import {
@@ -152,6 +152,16 @@ function Statement({ firm, party }: { firm: Firm; party: Party }) {
           icon="printer"
           disabled={!html}
           onPress={() => run(() => printHtml(html))}
+        />
+        <Button
+          label="Email"
+          icon="mail"
+          disabled={!html}
+          onPress={() =>
+            router.push(
+              `/email/send?kind=statement&id=${party.id}&from=${chosen.from}&to=${chosen.to}` as Href,
+            )
+          }
         />
         <Button
           label="Share PDF"

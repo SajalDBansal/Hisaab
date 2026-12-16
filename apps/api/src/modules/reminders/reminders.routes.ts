@@ -15,6 +15,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
 import { schema, type Db } from "@repo/backend/db/client";
 import { AppError } from "@repo/backend/lib/app-error";
@@ -110,7 +111,7 @@ export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
       },
     },
     async (req) => {
-      await reminder(db, req.firm.id, req.params.id);
+      const due = await reminder(db, req.firm.id, req.params.id);
       const row = {
         firmId: req.firm.id,
         partyId: req.params.id,
@@ -123,6 +124,21 @@ export async function reminderRoutes(app: FastifyInstance, { db }: { db: Db }) {
           target: [schema.remindersSent.firmId, schema.remindersSent.partyId],
           set: { sentOn: row.sentOn },
         });
+      // The reminder log (doc 37, T64) lists WhatsApp reminders the person sent too.
+      await db.insert(schema.messageLog).values({
+        id: uuidv7(),
+        firmId: req.firm.id,
+        kind: "reminder",
+        channel: "whatsapp",
+        dedupeKey: `whatsapp:${uuidv7()}`,
+        recipient: due.phone ?? "",
+        subject: "Payment reminder",
+        partyId: req.params.id,
+        status: "sent",
+        attempts: 1,
+        createdBy: req.user.id,
+        sentAt: new Date(),
+      });
       return { ok: true as const };
     },
   );

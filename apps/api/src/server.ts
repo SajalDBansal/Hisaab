@@ -9,6 +9,7 @@ import {
 } from "@repo/backend/lib/observability";
 import { createQueueRedis, createRedis } from "@repo/backend/lib/redis";
 import { createS3Storage } from "./lib/storage";
+import { anthropicBillReader } from "./modules/ai/billReader";
 import { createPdfStorage } from "@repo/backend/modules/server-pdf/storage";
 
 const env = readEnv();
@@ -57,6 +58,10 @@ const app = await buildApp({
   jobs,
   storage,
   pdfStorage: recovery ? undefined : createPdfStorage(env),
+  billReader:
+    !recovery && env.ANTHROPIC_API_KEY
+      ? anthropicBillReader(env.ANTHROPIC_API_KEY)
+      : undefined,
   email: recovery
     ? { sendCode: noRecoveryEmail, sendInvite: noRecoveryEmail }
     : env.RESEND_API_KEY

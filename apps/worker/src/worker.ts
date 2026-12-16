@@ -13,6 +13,9 @@ import { backupEnabled, readBackupConfig } from "./backup/config";
 import { createBackupService } from "./backup/runner";
 import { createDocumentCleanupStorage } from "@repo/backend/modules/documents/cleanup-storage";
 import { safeError } from "@repo/backend/lib/safe-error";
+import { mailKey } from "@repo/backend/modules/mail/secret";
+import { smtpTransport } from "@repo/backend/modules/mail/transport";
+import { dscKey } from "@repo/backend/modules/dsc/dsc";
 import {
   createErrorReporter,
   installProcessErrorHandlers,
@@ -20,6 +23,7 @@ import {
 
 const env = readWorkerEnv();
 const browserPath = env.PDF_BROWSER_PATH;
+const mailSecret = mailKey(env.MAIL_SECRET_KEY);
 if (browserPath) await access(browserPath);
 const { db, pool } = createDb(env.DATABASE_URL, {
   max: 4,
@@ -35,7 +39,9 @@ const readinessRedis = redis.duplicate({
   enableOfflineQueue: false,
   maxRetriesPerRequest: 1,
 });
-const log = Fastify({ logger: { level: env.LOG_LEVEL, serializers: { err: safeError } } }).log;
+const log = Fastify({
+  logger: { level: env.LOG_LEVEL, serializers: { err: safeError } },
+}).log;
 readinessPool.on("error", () => {
   log.warn({ check: "database" }, "Readiness connection failed");
 });
@@ -72,9 +78,22 @@ const workers = createJobWorkers(redis, {
   jobs,
   backup,
   documentStorage,
+  mail: mailSecret
+    ? {
+        key: mailSecret,
+        // Mail servers on a private network only while developing.
+        transport: smtpTransport({
+          allowInternal: env.NODE_ENV !== "production",
+        }),
+      }
+    : undefined,
   signal: shutdown.signal,
   pdf: browserPath
-    ? { storage, render: createPdfRenderer(browserPath) }
+    ? {
+        storage,
+        render: createPdfRenderer(browserPath),
+        dscKey: env.DSC_SECRET_KEY ? dscKey(env.DSC_SECRET_KEY) : undefined,
+      }
     : undefined,
 });
 let shuttingDown = false;

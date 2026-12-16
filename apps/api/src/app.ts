@@ -75,6 +75,17 @@ import { operationRoutes } from "./modules/operations/operations.routes";
 import { recoveryOperationsRoutes } from "./modules/recovery-operations/recovery-operations.routes";
 import { cashForecastRoutes } from "./modules/reports/cashForecast";
 import { reminderRoutes } from "./modules/reminders/reminders.routes";
+import { aiRoutes } from "./modules/ai/ai.routes";
+import type { BillReader } from "./modules/ai/billReader";
+import { mailRoutes } from "./modules/mail/mail.routes";
+import { mailKey } from "@repo/backend/modules/mail/secret";
+import {
+  smtpTransport,
+  type MailTransport,
+} from "@repo/backend/modules/mail/transport";
+import { portalRoutes } from "./modules/portal/portal.routes";
+import { dscRoutes } from "./modules/settings/dsc.routes";
+import { dscKey } from "@repo/backend/modules/dsc/dsc";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { recoveryEpoch, registerRecoveryEpoch } from "./plugins/recovery";
 
@@ -101,6 +112,9 @@ export type BuildAppOptions = {
         | "LIVE_PUBLIC_URL"
         | "APP_MODE"
         | "RECOVERY_EPOCH"
+        | "MAIL_SECRET_KEY"
+        | "PORTAL_PUBLIC_URL"
+        | "DSC_SECRET_KEY"
       >
     >;
   db: Db;
@@ -110,8 +124,12 @@ export type BuildAppOptions = {
   jobs?: JobQueueClient;
   storage?: FileStorage;
   pdfStorage?: PdfStorage;
+  /** Firms' own mailboxes (doc 37, T14). Tests pass memoryTransport(); never a real server. */
+  mailTransport?: MailTransport;
   /** Database and Redis checks are added here from step 2 on. */
   readyChecks?: ReadyCheck[];
+  /** AI bill scanning (doc 37, T69): Claude when ANTHROPIC_API_KEY is set, a fake in tests. */
+  billReader?: BillReader;
 };
 
 /** Builds the app without starting it, so tests can call it with `app.inject()`. */
@@ -123,7 +141,9 @@ export async function buildApp({
   jobs,
   storage = fakeStorage(),
   pdfStorage,
+  mailTransport,
   readyChecks = [],
+  billReader,
 }: BuildAppOptions) {
   const app = Fastify({
     trustProxy: env.TRUSTED_PROXY_CIDRS?.length
@@ -210,6 +230,11 @@ export async function buildApp({
   await app.register(gstRoutes, { db, prefix: "/v1" });
   await app.register(settingsRoutes, { db, prefix: "/v1" });
   await app.register(securityRoutes, { db, prefix: "/v1" });
+  await app.register(dscRoutes, {
+    db,
+    key: env.DSC_SECRET_KEY ? dscKey(env.DSC_SECRET_KEY) : undefined,
+    prefix: "/v1",
+  });
   await app.register(auditRoutes, { db, prefix: "/v1" });
   await app.register(customFieldRoutes, { db, prefix: "/v1" });
   await app.register(salespersonRoutes, { db, prefix: "/v1" });
@@ -244,6 +269,24 @@ export async function buildApp({
   await app.register(cashForecastRoutes, { db, prefix: "/v1" });
   await app.register(backupRoutes, { db, prefix: "/v1" });
   await app.register(reminderRoutes, { db, prefix: "/v1" });
+  await app.register(aiRoutes, { db, billReader, prefix: "/v1" });
+  await app.register(mailRoutes, {
+    db,
+    key: mailKey(env.MAIL_SECRET_KEY),
+    // Mail servers on this machine or a private network only while developing.
+    allowInternal: env.NODE_ENV !== "production",
+    transport:
+      mailTransport ??
+      smtpTransport({ allowInternal: env.NODE_ENV !== "production" }),
+    prefix: "/v1",
+  });
+  // Customer/vendor portal (doc 37, T15): its public pages sit outside /v1.
+  await app.register(portalRoutes, {
+    db,
+    pdfStorage,
+    secret: env.BETTER_AUTH_SECRET,
+    publicUrl: env.PORTAL_PUBLIC_URL || `${env.BETTER_AUTH_URL}/portal`,
+  });
   await app.register(documentRoutes, {
     db,
     storage,

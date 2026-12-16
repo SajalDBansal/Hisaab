@@ -65,6 +65,20 @@ const EnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Hisaab <onboarding@resend.dev>"),
 
+  // AI bill scanning (doc 37, T69) with Claude; without a key the Scan bill button explains it is not set up.
+  // Server only: never sent to the app, logged or exported.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  // Seals firms' SMTP mailbox passwords (doc 37, T14): 32 random bytes in base64,
+  // the same value for the API and the worker. Make one with: openssl rand -base64 32
+  // Without it, Settings → Email says email is not available.
+  MAIL_SECRET_KEY: z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, "base64").length === 32,
+      "MAIL_SECRET_KEY must be 32 bytes in base64 (openssl rand -base64 32)",
+    )
+    .optional(),
+
   // Private S3 bucket for uploaded documents and server-rendered files
   AWS_REGION: z.string().default("ap-south-1"),
   S3_BUCKET: z.string().optional(),
@@ -85,6 +99,13 @@ const EnvSchema = z.object({
     .positive()
     .max(Number.MAX_SAFE_INTEGER)
     .default(10_000),
+
+  // Customer/vendor portal links (doc 37, T15) point here; default <BETTER_AUTH_URL>/portal.
+  PORTAL_PUBLIC_URL: z.union([z.url(), z.literal("")]).optional(),
+
+  // Seals uploaded DSC certificates (doc 37, T17): 32 bytes, base64 or hex. The
+  // worker needs the same value to sign PDFs. Empty = no digital signatures.
+  DSC_SECRET_KEY: z.string().optional(),
 
   // Live updates: the separate live service and the API share this secret to
   // sign one-time passes. Leave both unset to run without live updates.

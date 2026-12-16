@@ -10,12 +10,17 @@ import {
 } from "../accounting/analysis";
 import { computeDashboard, type DashboardData } from "../accounting/reports";
 import { periodRange, today, type PeriodKey } from "../dates";
-import type { PartyType, TaxScope } from "../types";
+import type { ISODate, PartyType, Role, TaxScope } from "../types";
 import { buildReport, type ReportRequest } from "../reporting";
 import { clone, delay, getDb } from "./client";
 import { scopeBooks } from "../accounting/bookScope";
 import { roleFlag } from "../roles";
 import { can, canSeeCosts } from "../permissions";
+import {
+  tallyXml,
+  type TallyExport,
+  type TallyExportPart,
+} from "../accounting/tallyXml";
 
 export const reportService = {
   async exportReport(request: ReportRequest) {
@@ -97,5 +102,23 @@ export const reportService = {
     await delay();
     const { items, vouchers } = getDb();
     return clone(stockSummary(items, vouchers, scope));
+  },
+
+  /**
+   * Masters and/or vouchers as Tally XML (doc 37, T66): accounts right and
+   * cost rights, since purchase bills and stock values carry costs.
+   * Real API: http.get<TallyExport>(`/reports/tally/download?from=…&to=…&part=…`)
+   */
+  async tallyXml(
+    input: { from: ISODate; to: ISODate; part: TallyExportPart },
+    role?: Role,
+  ): Promise<TallyExport> {
+    await delay();
+    const db = getDb();
+    const who =
+      role ?? db.team.find((m) => m.id === db.currentUserId)?.role ?? "owner";
+    if (!can(who, "accounts") || !canSeeCosts(who))
+      throw new Error("Your role can't export the books to Tally.");
+    return tallyXml(db, input);
   },
 };

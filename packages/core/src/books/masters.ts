@@ -23,6 +23,7 @@ export function cleanParty(input: PartyInput): PartyInput {
     city: input.city.trim(),
     phone: input.phone.replace(/\D/g, ""),
     gstin: input.gstin?.trim().toUpperCase() || undefined,
+    ...(input.email === undefined ? {} : { email: input.email.trim() }),
     ...cleanMsme(input),
   };
 }

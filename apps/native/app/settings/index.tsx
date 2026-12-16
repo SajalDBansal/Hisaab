@@ -88,6 +88,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         needs: "reports",
       },
       {
+        title: "Export to Tally",
+        note: "Masters and vouchers as a Tally XML file",
+        icon: "share",
+        href: "/settings/tally",
+        needs: "accounts",
+      },
+      {
         title: "Customise dashboard",
         note: "Choose and order the cards on Home",
         icon: "sliders",
@@ -258,6 +265,13 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         href: "/settings/invoice",
         needs: "settings",
       },
+      {
+        title: "Digital signature",
+        note: "Sign bill PDFs with your DSC; certificate expiry",
+        icon: "shield",
+        href: "/settings/dsc",
+        needs: "settings",
+      },
     ],
   },
   {
@@ -281,8 +295,15 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         href: "/settings/offline-books",
       },
       {
+        title: "Email",
+        note: "Send bills and statements from your mailbox",
+        icon: "mail",
+        href: "/settings/email",
+        needs: "settings",
+      },
+      {
         title: "Reminders",
-        note: "WhatsApp payment reminders",
+        note: "Email and WhatsApp payment reminders",
         icon: "bell",
         href: "/settings/reminders",
       },

@@ -5,6 +5,7 @@ import type { Db } from "../../db/client";
 import type { JobQueueClient, PdfJob } from "../../jobs/queues";
 import { printVoucher } from "../vouchers/print";
 import type { PdfStorage } from "./storage";
+import { activeDsc, signPdf, stampHtml, unsealDsc } from "../dsc/dsc";
 
 const Template = z.enum(["classic", "modern", "compact", "compact-58"]);
 export type PdfInput = {
@@ -38,11 +39,20 @@ async function artifact(db: Db, input: PdfInput) {
     input.voucherId,
     input.template,
   );
+  // A firm's DSC (doc 37, T17) makes a different, signed file; unsigned keys are unchanged.
+  const dsc = await activeDsc(db, input.firmId);
   const revision = createHash("sha256")
-    .update(JSON.stringify([1, printable.html, printable.fileName]))
+    .update(
+      JSON.stringify(
+        dsc
+          ? [1, printable.html, printable.fileName, dsc.fingerprint]
+          : [1, printable.html, printable.fileName],
+      ),
+    )
     .digest("hex");
   return {
     ...printable,
+    dsc,
     revision,
     key: `firms/${input.firmId}/generated-pdfs/${input.voucherId}/${revision}.pdf`,
   };
@@ -84,7 +94,13 @@ export async function requestVoucherPdf(
 }
 
 export async function renderVoucherPdf(
-  ctx: { db: Db; storage: PdfStorage; render: PdfRenderer },
+  ctx: {
+    db: Db;
+    storage: PdfStorage;
+    render: PdfRenderer;
+    /** DSC_SECRET_KEY, to open the firm's sealed certificate (doc 37, T17). */
+    dscKey?: Buffer;
+  },
   job: PdfJob,
 ) {
   const template = Template.optional().safeParse(job.template);
@@ -100,9 +116,24 @@ export async function renderVoucherPdf(
       /<meta name="hisaab-roll" content="(80mm|58mm)"/.exec(
         current.html,
       )?.[1] ?? (/width=340/.test(current.html) ? "80mm" : undefined);
+    const { dsc } = current;
+    if (dsc && !ctx.dscKey)
+      throw new UnrecoverableError(
+        "This firm signs its PDFs, but DSC_SECRET_KEY is not set on the worker.",
+      );
+    const pdf = await ctx.render(
+      dsc ? stampHtml(current.html, dsc.subject, new Date()) : current.html,
+      roll as "80mm" | "58mm" | undefined,
+    );
     await ctx.storage.put(
       current.key,
-      await ctx.render(current.html, roll as "80mm" | "58mm" | undefined),
+      dsc && ctx.dscKey
+        ? await signPdf(
+            pdf,
+            unsealDsc(ctx.dscKey, job.firmId, dsc.sealed),
+            dsc.subject,
+          )
+        : pdf,
     );
   }
   // Never persist a short-lived signed URL in Redis; each read signs a fresh URL.

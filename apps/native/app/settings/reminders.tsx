@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
@@ -35,6 +35,8 @@ import {
 } from "@/data/queries";
 import { useSendReminder } from "@/data/share";
 import { useData } from "@/data/DataProvider";
+import { useMailbox } from "@/data/mailServices";
+import { MessageLog } from "@/forms/MessageLog";
 import { space } from "@/theme";
 
 const BEFORE = [0, 1, 3, 7];
@@ -51,18 +53,26 @@ const REASON: Record<
 
 /**
  * WhatsApp payment reminders: the rules, and the customers to remind today.
- * The app suggests; you tap Send. (With the server, these can go out on their own.)
+ * The app suggests; you tap Send. With email on (doc 37, T64) the worker
+ * emails them from the firm's mailbox; the reminder log lists both channels.
  */
 export default function RemindersScreen() {
   const settings = useReminderSettings();
   return (
     <Screen
       header={
-        <Header title="Reminders" subtitle="WhatsApp payment reminders" />
+        <Header
+          title="Reminders"
+          subtitle="Email and WhatsApp payment reminders"
+        />
       }
     >
       <QueryView query={settings}>{(s) => <Rules saved={s} />}</QueryView>
       <DueToday />
+      <View style={{ gap: space.sm }}>
+        <Txt variant="heading">Reminder log</Txt>
+        <MessageLog kind="reminder" />
+      </View>
     </Screen>
   );
 }
@@ -71,6 +81,7 @@ function Rules({ saved }: { saved: ReminderSettings }) {
   const { role } = useData();
   const canEdit = !!role && can(role, "settings");
   const update = useUpdateReminders();
+  const mailbox = useMailbox();
   const [draft, setDraft] = useState(saved);
   const [minText, setMinText] = useState(String(saved.minAmount / 100));
   useEffect(() => {
@@ -159,6 +170,30 @@ function Rules({ saved }: { saved: ReminderSettings }) {
                 }
               />
             </View>
+            <Checkbox
+              label="Email reminders automatically"
+              note="Each morning, customers with an email get the reminder from your mailbox, at most once a day. Turn it off for a party on its edit screen."
+              checked={!!draft.emailEnabled}
+              onChange={(emailEnabled) => set({ emailEnabled })}
+            />
+            {draft.emailEnabled ? (
+              <>
+                <Checkbox
+                  label="Attach the statement of account"
+                  note="This financial year to date, as a PDF."
+                  checked={!!draft.attachStatement}
+                  onChange={(attachStatement) => set({ attachStatement })}
+                />
+                {mailbox.data && !mailbox.data.configured ? (
+                  <Button
+                    label="Set up email to send these"
+                    icon="mail"
+                    size="sm"
+                    onPress={() => router.push("/settings/email" as Href)}
+                  />
+                ) : null}
+              </>
+            ) : null}
           </>
         ) : null}
       </View>

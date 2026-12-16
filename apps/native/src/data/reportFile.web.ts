@@ -11,6 +11,14 @@ export async function saveJsonFile(fileName: string, data: unknown) {
   );
 }
 
+/** An XML file (the Tally import file), downloaded directly. */
+export async function saveXmlFile(fileName: string, xml: string) {
+  download(
+    new Blob([xml], { type: "application/xml;charset=utf-8" }),
+    `${fileName}.xml`,
+  );
+}
+
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

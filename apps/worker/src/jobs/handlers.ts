@@ -4,6 +4,7 @@ import { purgeOldKeys } from "@repo/backend/modules/vouchers/idempotency";
 import type {
   JobData,
   JobQueueClient,
+  MessageJob,
   PdfJob,
   QueueName,
   ReminderJob,
@@ -19,15 +20,19 @@ import {
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { runDocumentCleanup } from "@repo/backend/modules/documents/cleanup";
 import type { DocumentCleanupStorage } from "@repo/backend/modules/documents/cleanup-storage";
+import { deliverMessage } from "@repo/backend/modules/mail/mail.service";
+import type { MailTransport } from "@repo/backend/modules/mail/transport";
 
 export type JobContext = {
   db: Db;
   log: Pick<FastifyBaseLogger, "info" | "warn">;
   redis?: RedisClient;
   jobs?: JobQueueClient;
-  pdf?: { storage: PdfStorage; render: PdfRenderer };
+  pdf?: { storage: PdfStorage; render: PdfRenderer; dscKey?: Buffer };
   backup?: { run(): Promise<unknown> };
   documentStorage?: DocumentCleanupStorage;
+  // Email from firms' own mailboxes (doc 37, T14); absent without MAIL_SECRET_KEY.
+  mail?: { key: Buffer; transport: MailTransport };
   signal?: AbortSignal;
 };
 
@@ -35,8 +40,20 @@ export async function handleJob<K extends QueueName>(
   queue: K,
   data: JobData[K],
   ctx: JobContext,
+  // The queue's last try for this job: failures are then final, not retried.
+  final = true,
 ) {
   switch (queue) {
+    case "messages": {
+      if (data.kind !== "send-email") break;
+      const job = data as Extract<MessageJob, { kind: "send-email" }>;
+      return deliverMessage(
+        ctx.db,
+        { ...ctx.mail, render: ctx.pdf?.render },
+        job.messageId,
+        final,
+      );
+    }
     case "cleanup":
       if (data.kind === "document-cleanup") {
         if (!ctx.documentStorage)

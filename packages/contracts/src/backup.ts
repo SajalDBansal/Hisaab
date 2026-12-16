@@ -162,6 +162,9 @@ export const BackupRows = {
     onDueDate: z.boolean(),
     repeatEvery: Count,
     minAmount: Paise,
+    // Email channel (doc 37, T64); older version 5 files have none (off).
+    emailEnabled: z.boolean().optional(),
+    attachStatement: z.boolean().optional(),
   }),
   parties: z.strictObject({
     ...row,
@@ -184,6 +187,9 @@ export const BackupRows = {
     udyamNumber: Text.nullable().optional(),
     // Price list (doc 37, T36); older version 5 files have none.
     priceListId: Id.nullable().optional(),
+    // Email and reminder opt-out (doc 37, T14/T64); older files have none.
+    email: Text.nullable().optional(),
+    autoReminders: z.boolean().optional(),
   }),
   items: z.strictObject({
     ...row,

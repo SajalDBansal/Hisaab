@@ -1,5 +1,6 @@
 import * as demo from "@repo/core";
 import { demoCashForecastService } from "./cashForecastService";
+import { demoMailService, type MailService } from "./mailServices";
 import {
   demoEntryNotices,
   demoRecurringService,
@@ -14,11 +15,14 @@ import {
   demoBankStatementService,
   type BankStatementService,
 } from "./bankStatementServices";
+import { demoBillScanService } from "./billScanServices";
 import type { LoanService } from "./loanServices";
 import type { InventoryService } from "./inventoryServices";
 import type { AssociateService } from "./associateServices";
 import type { SettlementService } from "./settlementServices";
 import type { OrderFulfillmentService } from "./orderFulfillmentServices";
+import type { PortalService } from "./portalServices";
+import type { DscService } from "./dscServices";
 import type {
   BackupRecoveryStatus,
   BackupRestoreInput,
@@ -38,12 +42,16 @@ import type {
 
 export const demoServices = {
   cashForecastService: demoCashForecastService,
+  // Email needs a saved firm's mailbox (doc 37, T14); the demo shows the screens.
+  mailService: demoMailService as MailService,
   // Recurring entries and approvals (doc 37, T03/T06), on the in-memory books.
   recurringService: demoRecurringService as RecurringService,
   // Bulk entries and imports (doc 37, T44/T68), on the in-memory books.
   entryImportService: demoEntryImportService as EntryImportService,
   // Bank statements and matching (doc 37, T45), on the in-memory books.
   bankStatementService: demoBankStatementService as BankStatementService,
+  // AI bill scanning (doc 37, T69): the demo answers with a sample bill.
+  billScanService: demoBillScanService,
   bookControlService: {
     get: signInForBookControls,
     update: signInForBookControls,
@@ -133,6 +141,8 @@ export type Services = Omit<
   associateService?: AssociateService;
   settlementService?: SettlementService;
   orderFulfillmentService?: OrderFulfillmentService;
+  portalService?: PortalService;
+  dscService?: DscService;
   backupService: typeof demo.backupService & {
     previewRestore(
       input: BackupRestorePreviewInput,

@@ -106,6 +106,19 @@ const excludedTables = new Set([
   // decided is exported as each entry's bank date. Re-upload after a restore.
   "bank_statements",
   "bank_statement_lines",
+  // AI scan usage log (doc 37, T69): a cost record of calls made, not books data.
+  "ai_scan_log",
+  // The SMTP mailbox (doc 37, T14) holds a sealed password that opens only with this
+  // server's key: never exported. Set it up again in Settings → Email after a restore.
+  "firm_mailboxes",
+  // The send and reminder log is a receipt of messages sent, like the import logs.
+  "message_log",
+  // Portal links are access grants (doc 37, T15): a copy of the firm must not
+  // revive links shared from the original. Make new links after a restore.
+  "portal_links",
+  // Signing keys (doc 37, T17) never leave the server: no export carries the
+  // sealed PFX. Upload the certificate again after a restore.
+  "dsc_certificates",
 ]);
 type ColumnInfo = { table_name: string; column_name: string };
 

@@ -1,4 +1,8 @@
-import { firmStatutory, partyMsme } from "../../lib/business-profile";
+import {
+  firmStatutory,
+  partyContact,
+  partyMsme,
+} from "../../lib/business-profile";
 import type { Item, MockDb, Party, Voucher } from "@repo/core";
 import { and, eq, isNull } from "drizzle-orm";
 import { schema, type Db } from "../../db/client";
@@ -99,6 +103,7 @@ export const notificationsRepo = {
         openingDate: row.openingDate,
         openingBills: partyOpeningBills.get(row.id),
         ...partyMsme(row),
+        ...partyContact(row),
       })),
       items: itemRows.map((row) => ({
         id: row.id,
@@ -132,6 +137,8 @@ export const notificationsRepo = {
             onDueDate: settings.onDueDate,
             repeatEvery: settings.repeatEvery,
             minAmount: settings.minAmount,
+            emailEnabled: settings.emailEnabled,
+            attachStatement: settings.attachStatement,
           }
         : {
             enabled: true,
@@ -139,6 +146,8 @@ export const notificationsRepo = {
             onDueDate: true,
             repeatEvery: 7,
             minAmount: 0,
+            emailEnabled: false,
+            attachStatement: false,
           },
       remindedOn: Object.fromEntries(
         remindedRows.map((row) => [row.partyId, row.sentOn]),

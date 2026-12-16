@@ -48,6 +48,9 @@ export function localServices(role: Role): Services {
     ...reports,
     dashboard: (tax?: Parameters<typeof reports.dashboard>[0]) =>
       reports.dashboard(tax, { costs: canSeeCosts(role) }),
+    // Same rights as the server: the accounts right and costs (doc 37, T66).
+    tallyXml: (input: Parameters<typeof reports.tallyXml>[0]) =>
+      reports.tallyXml(input, role),
   });
   // Kept on the server only.
   services.bookControlService = {
@@ -98,6 +101,7 @@ const PHONE_READS: Record<string, string[]> = {
     "tradeSummary",
     "expenses",
     "stock",
+    "tallyXml",
   ],
   gstService: ["months", "gstr1", "gstr1Json", "gstr3b", "compositionQuarters"],
   unitService: ["list"],

@@ -43,6 +43,7 @@ import { confirmAction } from "@/data/confirm";
 import { callPhone, openWhatsApp, useSendReminder } from "@/data/share";
 import { colors, radius, space } from "@/theme";
 import { useGstMode } from "@/data/gstMode";
+import { usePortalOn } from "@/data/portalServices";
 import { useData } from "@/data/DataProvider";
 import { useVoucherPages } from "@/data/pagedQueries";
 import type { ServicePages } from "@/data/scopedHooks";
@@ -147,6 +148,7 @@ function PartyBody({
   const customDefs = useCustomFields().data;
   const gst = useGstMode();
   const { role } = useData();
+  const portalOn = usePortalOn();
   const p = d.party;
   // A supplier's rates are purchase costs, hidden from sales staff.
   const showProducts = p.type === "customer" || canSeeCosts(role);
@@ -328,6 +330,14 @@ function PartyBody({
           label="Statement of account"
           icon="file-text"
           onPress={() => router.push(`/party/statement/${p.id}`)}
+        />
+      ) : null}
+
+      {portalOn ? (
+        <Button
+          label="Share portal link"
+          icon="link"
+          onPress={() => router.push(`/party/portal/${p.id}`)}
         />
       ) : null}
 

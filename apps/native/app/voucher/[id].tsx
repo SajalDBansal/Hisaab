@@ -96,11 +96,22 @@ export default function VoucherScreen() {
           }
           right={
             v ? (
-              <IconButton
-                icon="share-2"
-                label="Share"
-                onPress={() => router.push(`/print/${v.id}`)}
-              />
+              <View style={{ flexDirection: "row" }}>
+                {v.partyId && v.status !== "cancelled" ? (
+                  <IconButton
+                    icon="mail"
+                    label="Email"
+                    onPress={() =>
+                      router.push(`/email/send?kind=voucher&id=${v.id}` as Href)
+                    }
+                  />
+                ) : null}
+                <IconButton
+                  icon="share-2"
+                  label="Share"
+                  onPress={() => router.push(`/print/${v.id}`)}
+                />
+              </View>
             ) : null
           }
         />

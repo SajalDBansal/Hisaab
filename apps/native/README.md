@@ -51,6 +51,10 @@ eas build --platform android --profile production
 eas build --platform ios --profile production
 ```
 
+For the iPhone app (Apple account, TestFlight, App Store) follow
+[the iPhone guide](../../docs/38-ios-app.md). `development` is a debug build and
+`preview` an installable build with demo books that needs no server.
+
 The Android identity is `com.sajaldbansal.hisaab`. `direct` produces an APK;
 `production` produces an Android App Bundle or an iOS store build. Preserve signing
 credentials and review the resulting build before distributing it. Build signing,

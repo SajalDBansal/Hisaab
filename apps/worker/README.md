@@ -6,17 +6,17 @@ Run and scale it separately. Starting the API never starts a worker.
 
 ## Layout
 
-| File                    | Purpose                                                               |
-| ----------------------- | --------------------------------------------------------------------- |
-| `src/worker.ts`         | Validate configuration, start consumers/schedulers, drain on shutdown |
-| `src/config/env.ts`     | Worker-only settings; no API session or Resend secret                 |
-| `src/jobs/workers.ts`   | One BullMQ consumer per supported queue, concurrency one each         |
-| `src/jobs/handlers.ts`  | Dispatch typed jobs to small handlers                                 |
-| `src/jobs/reminders.ts` | Prepare due-reminder snapshots without sending messages               |
-| `src/pdf/renderer.ts`   | Sandboxed, network-blocked Chromium PDF rendering                     |
-| `src/health.ts`         | Loopback readiness; consumers, Redis PING and database probe          |
-| `src/healthcheck.ts`    | Readiness client with a bounded timeout                               |
-| `src/backup/` | Whole-database capture, private R2 publication, ownership/status and host-only operator commands |
+| File                    | Purpose                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/worker.ts`         | Validate configuration, start consumers/schedulers, drain on shutdown                            |
+| `src/config/env.ts`     | Worker-only settings; no API session or Resend secret                                            |
+| `src/jobs/workers.ts`   | One BullMQ consumer per supported queue, concurrency one each                                    |
+| `src/jobs/handlers.ts`  | Dispatch typed jobs to small handlers                                                            |
+| `src/jobs/reminders.ts` | Prepare due-reminder snapshots; queue reminder emails when a firm turns them on                  |
+| `src/pdf/renderer.ts`   | Sandboxed, network-blocked Chromium PDF rendering                                                |
+| `src/health.ts`         | Loopback readiness; consumers, Redis PING and database probe                                     |
+| `src/healthcheck.ts`    | Readiness client with a bounded timeout                                                          |
+| `src/backup/`           | Whole-database capture, private R2 publication, ownership/status and host-only operator commands |
 
 Shared queue payloads, database tables, PDF storage and accounting readers live
 in `@repo/backend`. The worker never imports `apps/api/src`.
@@ -28,7 +28,9 @@ DB, Redis and private storage settings used by the API. Start development
 PostgreSQL/Redis with `docker compose -f deployment/compose.dev.yml up -d --wait`
 from the repository root. Configure
 `PDF_BROWSER_PATH` to a local Chromium/Edge executable for PDF rendering.
-Production requires it.
+Production requires it. Set `MAIL_SECRET_KEY` to the API's value to send email
+from firms' own mailboxes (the `messages` queue: 5 tries with backoff, each
+outcome in the firm's send log).
 
 ```sh
 bun run --cwd apps/worker dev

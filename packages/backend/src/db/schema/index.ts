@@ -21,3 +21,7 @@ export * from "./catalog";
 export * from "./entryImports";
 export * from "./bankStatements";
 export * from "./payroll";
+export * from "./aiScans";
+export * from "./mail";
+export * from "./portal";
+export * from "./dsc";

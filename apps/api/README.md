@@ -83,6 +83,11 @@ hosting, process supervision, HTTPS and backups require manual setup. See
 - `TRUSTED_ORIGINS`: exact signed-in app origin and `hisaab://`; no wildcard.
 - `TRUSTED_PROXY_CIDRS`: only the actual reverse proxy addresses.
 - `RESEND_API_KEY`, `EMAIL_FROM`: verified production sender. Development can log codes.
+- `MAIL_SECRET_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`), the same
+  value in the worker. It seals each firm's SMTP password (AES-256-GCM) for email from
+  the firm's own mailbox; the password is never returned, logged or exported. Losing or
+  changing the key means every firm must enter its mailbox password again. In production
+  the mailbox server must be a public host on port 25, 465, 587 or 2525.
 - `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`:
   private documents bucket, never the public APK release bucket. S3 is also supported.
 - `SENTRY_*`: optional error reporting and release attribution.
