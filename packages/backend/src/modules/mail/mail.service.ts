@@ -10,7 +10,9 @@ import {
   collectionBills,
   emailReminderTargets,
   financialYear,
+  MAIL_PASSWORD_AGAIN,
   mailErrorCategory,
+  mailServerChanged,
   openBills,
   reminderDedupeKey,
   reminderMail,
@@ -121,6 +123,12 @@ export async function saveMailbox(
       .returning();
     if (!row) throw editedElsewhere();
     return row;
+  }
+  if (!values.passwordSecret) {
+    const saved = await loadMailbox(db, firmId);
+    // Else anyone with the settings right could send it to a server of theirs.
+    if (saved && mailServerChanged(saved, values))
+      throw invalidFields({ password: MAIL_PASSWORD_AGAIN }) as AppError;
   }
   const [row] = await db
     .update(firmMailboxes)
@@ -264,6 +272,8 @@ export async function listMessages(
   db: Db,
   firmId: string,
   query: { kind?: MessageRow["kind"]; limit: number },
+  /** Only messages this member sent. */
+  sentBy?: string,
 ) {
   const rows = await db
     .select({ log: messageLog, partyName: schema.parties.name })
@@ -273,6 +283,7 @@ export async function listMessages(
       and(
         eq(messageLog.firmId, firmId),
         query.kind ? eq(messageLog.kind, query.kind) : undefined,
+        sentBy ? eq(messageLog.createdBy, sentBy) : undefined,
       ),
     )
     .orderBy(desc(messageLog.createdAt), desc(messageLog.id))
