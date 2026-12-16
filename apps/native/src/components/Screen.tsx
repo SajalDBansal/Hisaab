@@ -20,6 +20,7 @@ import { OfflineBooksStatus } from "@/offline/OfflineBooksStatus";
 import { colors, space } from "@/theme";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
+import { KeyboardSpace } from "./KeyboardSpace";
 import { Txt } from "./Txt";
 
 /** Start loading the next page this far (px) before the end of the list. */
@@ -60,43 +61,45 @@ export function Screen({
     <SafeAreaView edges={["top"]} style={styles.page}>
       {header}
       <OfflineBooksStatus />
-      {scroll ? (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          onLayout={(e) => {
-            viewport.current = e.nativeEvent.layout.height;
-          }}
-          onScroll={
-            onEndReached
-              ? ({ nativeEvent: e }) => {
-                  if (nearEnd(e.contentSize.height, e.contentOffset.y))
-                    onEndReached();
-                }
-              : undefined
-          }
-          scrollEventThrottle={onEndReached ? 100 : undefined}
-          onContentSizeChange={
-            onEndReached
-              ? (_width, height) => {
-                  if (viewport.current && nearEnd(height, 0)) onEndReached();
-                }
-              : undefined
-          }
-          contentContainerStyle={[styles.content, contentStyle]}
-          refreshControl={
-            onRefresh ? (
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-            ) : undefined
-          }
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.content, { flex: 1 }, contentStyle]}>
-          {children}
-        </View>
-      )}
-      {footer}
+      <KeyboardSpace>
+        {scroll ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            onLayout={(e) => {
+              viewport.current = e.nativeEvent.layout.height;
+            }}
+            onScroll={
+              onEndReached
+                ? ({ nativeEvent: e }) => {
+                    if (nearEnd(e.contentSize.height, e.contentOffset.y))
+                      onEndReached();
+                  }
+                : undefined
+            }
+            scrollEventThrottle={onEndReached ? 100 : undefined}
+            onContentSizeChange={
+              onEndReached
+                ? (_width, height) => {
+                    if (viewport.current && nearEnd(height, 0)) onEndReached();
+                  }
+                : undefined
+            }
+            contentContainerStyle={[styles.content, contentStyle]}
+            refreshControl={
+              onRefresh ? (
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              ) : undefined
+            }
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.content, { flex: 1 }, contentStyle]}>
+            {children}
+          </View>
+        )}
+        {footer}
+      </KeyboardSpace>
     </SafeAreaView>
   );
 }

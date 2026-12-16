@@ -8,6 +8,7 @@ export { Badge, type BadgeTone } from "./Badge";
 export { Money, Balance } from "./Money";
 export { Avatar, ListRow, KeyValue, SectionHeader } from "./ListRow";
 export { Screen, Header, TabTitle, FooterBar, FirmBar } from "./Screen";
+export { KeyboardSpace } from "./KeyboardSpace";
 export { LoadingList, EmptyState, ErrorState, QueryView } from "./States";
 export { PagedView } from "./Paged";
 export { TextField, AmountField, SelectField } from "./Field";
