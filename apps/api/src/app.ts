@@ -216,7 +216,7 @@ export async function buildApp({
   registerFirmContext(app, db);
 
   await app.register(systemRoutes, { readyChecks });
-  await app.register(meRoutes, { db, auth, prefix: "/v1" });
+  await app.register(meRoutes, { db, auth, email, prefix: "/v1" });
   await app.register(firmRoutes, { db, auth, prefix: "/v1" });
   await app.register(partyRoutes, { db, prefix: "/v1" });
   await app.register(itemRoutes, { db, prefix: "/v1" });

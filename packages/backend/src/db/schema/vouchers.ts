@@ -200,6 +200,16 @@ export const vouchers = pgTable(
     index("vouchers_firm_date_id_idx").on(t.firmId, t.date.desc(), t.id.desc()),
     index("vouchers_firm_party_date_idx").on(t.firmId, t.partyId, t.date),
     index("vouchers_firm_type_date_idx").on(t.firmId, t.type, t.date.desc()),
+    // Links between entries: the database looks these up for every deleted row.
+    index("vouchers_against_idx")
+      .on(t.againstId)
+      .where(sql`${t.againstId} is not null`),
+    index("vouchers_source_idx")
+      .on(t.sourceId)
+      .where(sql`${t.sourceId} is not null`),
+    index("vouchers_converted_to_idx")
+      .on(t.convertedToId)
+      .where(sql`${t.convertedToId} is not null`),
     check(
       "vouchers_amount_check",
       sql`${t.amount} >= 0 and ${t.tdsAmount} >= 0`,
@@ -256,6 +266,7 @@ export const voucherLines = pgTable(
   (t) => [
     uniqueIndex("voucher_lines_position_idx").on(t.voucherId, t.position),
     index("voucher_lines_item_idx").on(t.firmId, t.itemId),
+    index("voucher_lines_item_link_idx").on(t.itemId),
   ],
 );
 
@@ -330,6 +341,7 @@ export const allocations = pgTable(
   },
   (t) => [
     index("allocations_bill_idx").on(t.firmId, t.billId),
+    index("allocations_bill_link_idx").on(t.billId),
     index("allocations_voucher_idx").on(t.voucherId),
     check("allocations_amount_check", sql`${t.amount} > 0`),
     check(
@@ -387,6 +399,7 @@ export const stockMovements = pgTable(
   },
   (t) => [
     index("stock_movements_item_idx").on(t.firmId, t.itemId, t.date),
+    index("stock_movements_item_link_idx").on(t.itemId),
     index("stock_movements_voucher_idx").on(t.voucherId),
   ],
 );

@@ -45,6 +45,7 @@ export const auditLog = pgTable(
   },
   (t) => [
     index("audit_log_voucher_idx").on(t.firmId, t.voucherId, t.at),
+    index("audit_log_voucher_link_idx").on(t.voucherId),
     index("audit_log_firm_at_idx").on(t.firmId, t.at),
   ],
 );

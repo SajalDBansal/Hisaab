@@ -167,6 +167,7 @@ export async function catalogFixture(
     app,
     db,
     tag,
+    mail,
     owner,
     account,
     firmId: () => firmId,

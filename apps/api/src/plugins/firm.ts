@@ -12,6 +12,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { schema, type Db } from "@repo/backend/db/client";
 import { AppError } from "@repo/backend/lib/app-error";
+import { firmClosingOn } from "@repo/backend/modules/account-deletion/account-deletion";
 import { refreshMemberRole } from "@repo/backend/modules/roles/roles.repo";
 
 declare module "fastify" {
@@ -80,6 +81,14 @@ export function registerFirmContext(app: FastifyInstance, db: Db) {
       throw new AppError(
         "NOT_A_MEMBER",
         "You don't have access to this firm.",
+        403,
+      );
+    // The owner is deleting their account: locked for everyone until it is erased.
+    const closingOn = await firmClosingOn(db, parsed.data);
+    if (closingOn)
+      throw new AppError(
+        "FIRM_CLOSING",
+        `The owner of this firm is deleting their account. The firm is locked and will be deleted on ${closingOn.toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}. If you still need its books, ask the owner to log in, which cancels the deletion.`,
         403,
       );
     // The owner can require two-factor sign-in from every member (doc 37, T58).

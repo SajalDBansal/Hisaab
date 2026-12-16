@@ -1,3 +1,17 @@
+import { site } from "@/lib/site";
+
+// The privacy policy needs these before it is published. Anything in [brackets] on
+// the page is a blank still to fill: set the NEXT_PUBLIC_ values in .env.example.
+const operator =
+  process.env.NEXT_PUBLIC_OPERATOR_NAME ||
+  "[your name or business name, and address]";
+const contact = site.supportEmail ?? "[your contact email]";
+const hosting =
+  process.env.NEXT_PUBLIC_HOSTING_PROVIDER ||
+  "[your hosting company and country]";
+const effective =
+  process.env.NEXT_PUBLIC_PRIVACY_DATE || "[the date you publish this]";
+
 export interface ArticleSection {
   id: string;
   title: string;
@@ -190,59 +204,116 @@ export const handbookPages: HandbookPage[] = [
   },
   {
     slug: "privacy",
-    eyebrow: "Product data overview",
-    title: "What information Hisaab handles",
+    eyebrow: "Privacy policy",
+    title: "How Hisaab handles your information",
     description:
-      "A factual guide to application data and storage. This overview is pending owner legal review and is not a finalized privacy policy.",
+      "What Hisaab collects, why, who else handles it, how long it is kept, and how to delete your account.",
     sections: [
       {
-        id: "about-this-overview",
-        title: "Read this as a product explanation",
+        id: "who-we-are",
+        title: "Who runs Hisaab",
         paragraphs: [
-          "This page describes the current application design, not a promise of legal compliance. The deployment owner still needs to review the legal notice, operator identity, applicable obligations, retention decisions and a process for privacy requests. No retention period, deletion deadline or data-residency guarantee is established here.",
+          `Hisaab is run by ${operator}. For any privacy question, request or complaint, write to ${contact}. This policy covers the Hisaab app, website and shared bill links. It applies from ${effective}.`,
+          "Each business decides what it records about its own customers, suppliers and staff. If a business has recorded your details in Hisaab, ask that business first; we handle that information on its behalf.",
         ],
       },
       {
-        id: "account-and-access",
-        title: "Account and firm access information",
-        paragraphs: [
-          "Account records include a name, email address, mobile number, password authentication data and verification state. Sessions also record device and platform details. Firm membership determines access and role. Browser authentication uses a session cookie; native authentication stores its session material through the device's secure storage.",
-          "Operational diagnostics can include request, user and firm identifiers alongside routes, status codes and errors.",
+        id: "what-we-collect",
+        title: "What we collect",
+        paragraphs: ["We collect only what the app needs to work:"],
+        bullets: [
+          "Your account: name, email address, mobile number, a protected form of your password, and two-factor sign-in details if you turn it on.",
+          "Your devices: device name, app or browser, IP address, and when you were last active. Changes to the books also record the IP address and device.",
+          "Your books: firm details, bank details, parties, items, bills, payments, loans, salaries and anything else you or your team enter.",
+          "Files you add: photos and PDFs of bills, documents, your logo, signature and signing certificate.",
+          "Shared bill links: how often a link was opened, when, and a shortened IP address.",
+          "Error reports: what failed and where, without your name or email.",
         ],
       },
       {
-        id: "business-information",
-        title: "Information inside the books",
+        id: "how-we-use-it",
+        title: "How we use it",
         paragraphs: [
-          "Firm profiles, bank details, customer and supplier contacts, invoices, purchases, receipts, loans and associate records can contain personal and financial information. Audit history includes who performed recorded actions. Team members can access records according to their role in that firm, not simply because they have a Hisaab account.",
+          "We use this information to run the app: to log you in, keep the books, make bills and reports, send the emails you ask for, protect accounts, and find and fix faults. We do not sell it, show advertising or use it to track you across other apps and websites.",
         ],
       },
       {
-        id: "documents-and-sharing",
-        title: "Documents and copies you share",
+        id: "camera-and-photos",
+        title: "Camera, photos and Face ID",
         paragraphs: [
-          "Supporting documents and image thumbnails use private Cloudflare R2 storage. Authorized requests receive temporary links. Anyone holding a valid signed link may be able to use it until expiry; keep it private. Downloading or sharing creates copies outside the application's access controls.",
-          "Delivery contact details may appear on printed bills when selected for printing. Check documents and recipient details before sharing.",
+          "The camera is used to photograph bills and scan barcodes, and photo access to attach pictures you choose. Face ID or fingerprint unlock is checked by your phone; Hisaab never receives your face or fingerprint data. You can turn off any of these in your phone's settings.",
+        ],
+      },
+      {
+        id: "who-else",
+        title: "Who else handles it",
+        paragraphs: [
+          "Your team members see the books according to the role the owner gives them. People you send a bill, statement or shared link to can see what you sent. These companies process information for us:",
+        ],
+        bullets: [
+          `${hosting}: the servers and database.`,
+          "Cloudflare: storage of uploaded files, generated PDFs and backups.",
+          "Resend: login codes, invitations and account emails.",
+          "Sentry: error reports.",
+          "Anthropic: reads a purchase bill only when your firm has turned on AI bill scanning and someone scans one. The photo or PDF is sent for that scan.",
+          "Your own mail provider: bills and reminders you email from your own mailbox.",
         ],
       },
       {
         id: "local-storage",
-        title: "Copies retained on a device",
+        title: "Information kept on your device",
         paragraphs: [
-          "Downloaded books and pending financial requests use encrypted local storage. Pending attachment bytes use private app or browser storage; this is not a claim that every file is encrypted. Same-origin scripts or a compromised device remain a risk.",
-          "Signing out hides access but does not erase pending requests and attachment recovery copies. Clearing storage or uninstalling can destroy unsynchronized work. Review pending work before changing devices.",
+          "The phone app can keep an encrypted copy of the books so you can view them without internet. Logging out removes that copy. Entries and attachments that have not finished saving stay on the device until they are sent or you clear them; some waiting attachments are not encrypted.",
+          "The website uses a cookie to keep you logged in. It has no advertising or tracking cookies.",
+        ],
+      },
+      {
+        id: "how-long",
+        title: "How long we keep it",
+        paragraphs: [
+          "We keep your account and books until you delete them. Entries and their change history are kept even when cancelled, because tax and company law can require a business to keep its records for several years.",
+        ],
+      },
+      {
+        id: "delete-your-account",
+        title: "Deleting your account",
+        paragraphs: [
+          `In the app, open Settings → Account and devices → Delete my account. If you can't open the app, write to ${contact} from the email address on your account.`,
+          "Every firm you own is locked at once, for you and your team. After 30 days your login, those firms, all their entries and their files are permanently deleted. Logging in within the 30 days cancels the deletion. Backups are replaced regularly, and the deleted information leaves them then.",
+          "Download your books first if you need them, or hand a firm over to another member. Entries you made in firms owned by other people stay in those firms' books, and their change history keeps your name.",
         ],
       },
       {
         id: "exports-and-backups",
-        title: "Exports are sensitive business records",
+        title: "Copies you download or share",
         paragraphs: [
-          "Owner-only JSON exports include business data, document metadata and historical actors, but exclude login credentials, sessions and image binaries. They are not anonymous files. Store and share them carefully.",
-          "Complete backup and recovery also requires database and document copies managed by the deployment operator. This overview does not promise automatic backups or removal of copies already downloaded, shared or retained independently.",
+          "The owner can download a firm's books at any time. Downloads, shared PDFs and emails are outside our control once they leave the app, so deleting your account does not remove them. Store them carefully.",
+        ],
+      },
+      {
+        id: "your-rights",
+        title: "Your rights",
+        paragraphs: [
+          `You can see and correct your details in the app, download your books, withdraw permissions and delete your account. You can also write to ${contact} to ask what we hold about you, to correct or erase it, or to complain. If you are not satisfied with our answer, you can complain to the Data Protection Board of India.`,
+        ],
+      },
+      {
+        id: "security-and-children",
+        title: "Security and children",
+        paragraphs: [
+          "Connections are encrypted, passwords are stored in a protected form, and files are private. No system is completely safe; if a breach affects your information, we will tell you and the authorities as the law requires.",
+          "Hisaab is for running a business and is not meant for anyone under 18.",
+        ],
+      },
+      {
+        id: "changes",
+        title: "Changes to this policy",
+        paragraphs: [
+          "If we change this policy we will update this page and its date. We will tell you in the app or by email before an important change takes effect.",
         ],
       },
     ],
-    related: ["security", "architecture", "system"],
+    related: ["security"],
   },
   {
     slug: "security",

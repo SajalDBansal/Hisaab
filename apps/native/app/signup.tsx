@@ -1,10 +1,11 @@
 import { SignUpInput, check } from "@repo/contracts";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { Button, Notice, TextField, Txt } from "@/components";
 import { AuthScreen } from "@/auth/AuthScreen";
 import { useAuth } from "@/auth/AuthProvider";
+import { PRIVACY_URL } from "@/auth/config";
 
 export default function SignUpScreen() {
   const auth = useAuth();
@@ -96,6 +97,14 @@ export default function SignUpScreen() {
         loading={busy}
         onPress={submit}
       />
+      {PRIVACY_URL ? (
+        <Button
+          label="Privacy policy"
+          variant="ghost"
+          size="sm"
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+        />
+      ) : null}
       <View
         style={{
           flexDirection: "row",

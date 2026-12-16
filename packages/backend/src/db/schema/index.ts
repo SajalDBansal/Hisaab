@@ -25,3 +25,4 @@ export * from "./aiScans";
 export * from "./mail";
 export * from "./portal";
 export * from "./dsc";
+export * from "./accountDeletion";

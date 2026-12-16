@@ -1,6 +1,11 @@
-import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { AppError } from "../../lib/app-error";
 import type { StorageConfig } from "../../lib/storage-contracts";
+import type { FirmFileStorage } from "../account-deletion/account-deletion";
 
 export interface DocumentCleanupStorage {
   removeObject(key: string, signal?: AbortSignal): Promise<void>;
@@ -30,20 +35,38 @@ export function createDocumentCleanupStorage(env: StorageConfig) {
           }
         : undefined,
   });
+  const requireBucket = () => {
+    if (!bucket)
+      throw new AppError(
+        "STORAGE_UNAVAILABLE",
+        "Document storage is not configured.",
+        503,
+      );
+    return bucket;
+  };
+  const removeObject = async (key: string, signal?: AbortSignal) => {
+    await client.send(
+      new DeleteObjectCommand({ Bucket: requireBucket(), Key: key }),
+      { abortSignal: signal },
+    );
+  };
   return {
-    async removeObject(key: string, signal?: AbortSignal) {
-      if (!bucket)
-        throw new AppError(
-          "STORAGE_UNAVAILABLE",
-          "Document storage is not configured.",
-          503,
-        );
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
-        abortSignal: signal,
-      });
+    removeObject,
+    async removeFirmFiles(firmId: string, signal?: AbortSignal) {
+      for (const Prefix of [`firms/${firmId}/`, `pending/firms/${firmId}/`])
+        // Each round lists what is still there, so deleting never skips a page.
+        for (;;) {
+          const page = await client.send(
+            new ListObjectsV2Command({ Bucket: requireBucket(), Prefix }),
+            { abortSignal: signal },
+          );
+          const keys = (page.Contents ?? []).flatMap((o) => o.Key ?? []);
+          if (!keys.length) break;
+          for (const key of keys) await removeObject(key, signal);
+        }
     },
     close() {
       client.destroy();
     },
-  } satisfies DocumentCleanupStorage & { close(): void };
+  } satisfies DocumentCleanupStorage & FirmFileStorage & { close(): void };
 }

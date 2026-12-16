@@ -14,7 +14,12 @@ export interface InviteMail {
 export interface EmailSender {
   sendCode(to: string, code: string, purpose: CodePurpose): Promise<void>;
   sendInvite(to: string, invite: InviteMail): Promise<void>;
+  /** Tells the person their account will be deleted, in case it wasn't them. */
+  sendDeletionNotice(to: string, deleteAfter: Date): Promise<void>;
 }
+
+const deletionLine = (deleteAfter: Date) =>
+  `Your Hisaab account, and every firm you own, will be permanently deleted on ${deleteAfter.toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}. Your firms are locked until then.\n\nTo keep your account, log in to Hisaab before that date. If you didn't ask for this, log in now and change your password.`;
 
 const inviteLine = (i: InviteMail) =>
   `${i.inviterName} invited you to ${i.firmName} on Hisaab as ${i.role}. Open Hisaab, sign up or log in with this email address, and accept the invitation. It is valid for 7 days.`;
@@ -66,6 +71,16 @@ export function resendSender(apiKey: string, from: string): EmailSender {
       if (error)
         throw new Error(`Resend could not send the email: ${error.message}`);
     },
+    async sendDeletionNotice(to, deleteAfter) {
+      const { error } = await resend.emails.send({
+        from,
+        to,
+        subject: "Your Hisaab account will be deleted",
+        text: deletionLine(deleteAfter),
+      });
+      if (error)
+        throw new Error(`Resend could not send the email: ${error.message}`);
+    },
   };
 }
 
@@ -78,6 +93,9 @@ export function logSender(log: (message: string) => void): EmailSender {
     async sendInvite(to, invite) {
       log(`[dev email] invitation for ${maskEmail(to)}: ${inviteLine(invite)}`);
     },
+    async sendDeletionNotice(to, deleteAfter) {
+      log(`[dev email] ${maskEmail(to)}: ${deletionLine(deleteAfter)}`);
+    },
   };
 }
 
@@ -85,6 +103,7 @@ export function logSender(log: (message: string) => void): EmailSender {
 export function memorySender() {
   const sent: { to: string; code: string; purpose: CodePurpose }[] = [];
   const invites: InviteMail[] = [];
+  const deletions: string[] = [];
   const sender: EmailSender = {
     async sendCode(to, code, purpose) {
       sent.push({ to, code, purpose });
@@ -92,11 +111,15 @@ export function memorySender() {
     async sendInvite(_to, invite) {
       invites.push(invite);
     },
+    async sendDeletionNotice(to) {
+      deletions.push(to);
+    },
   };
   return {
     sender,
     sent,
     invites,
+    deletions,
     lastCode: (to: string) => sent.filter((m) => m.to === to).at(-1)?.code,
   };
 }

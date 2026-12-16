@@ -1,4 +1,6 @@
 import {
+  AccountDeletion,
+  AccountDeletionInput,
   IdParams,
   Me,
   MeUpdate,
@@ -8,6 +10,10 @@ import {
 import { fromNodeHeaders } from "better-auth/node";
 import type { Auth } from "../../auth/auth";
 import { viaAuth } from "../../lib/auth-call";
+import type { EmailSender } from "../../lib/email";
+import { maskEmail } from "../../lib/mask";
+import { requestAccountDeletion } from "@repo/backend/modules/account-deletion/account-deletion";
+import { safeError } from "@repo/backend/lib/safe-error";
 import { and, desc, eq, gt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -18,9 +24,9 @@ import { AppError } from "@repo/backend/lib/app-error";
 /** The logged-in person: their details and the devices they are logged in on. */
 export async function meRoutes(
   app: FastifyInstance,
-  options: { db: Db; auth: Auth },
+  options: { db: Db; auth: Auth; email: EmailSender },
 ) {
-  const { db, auth: betterAuth } = options;
+  const { db, auth: betterAuth, email } = options;
   const typed = app.withTypeProvider<ZodTypeProvider>();
   const auth = { preHandler: app.authenticate };
 
@@ -121,6 +127,43 @@ export async function meRoutes(
         }),
       );
       return { codes: await recoveryCodes(req.user.id) };
+    },
+  );
+
+  // ---- Deleting the account ------------------------------------------------
+
+  /**
+   * Locks the firms this person owns, logs them out everywhere and deletes it
+   * all after the waiting time. Logging in before then cancels it.
+   */
+  typed.post(
+    "/me/delete-account",
+    {
+      ...auth,
+      config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+      schema: {
+        body: AccountDeletionInput,
+        response: { 200: AccountDeletion },
+      },
+    },
+    async (req) => {
+      await viaAuth(() =>
+        betterAuth.api.verifyPassword({
+          headers: fromNodeHeaders(req.headers),
+          body: { password: req.body.password },
+        }),
+      );
+      const deleteAfter = await requestAccountDeletion(db, req.user.id);
+      const to = req.user.email;
+      email
+        .sendDeletionNotice(to, deleteAfter)
+        .catch((err: unknown) =>
+          req.log.error(
+            { err: safeError(err), to: maskEmail(to) },
+            "Could not send the account deletion notice",
+          ),
+        );
+      return { deleteAfter: deleteAfter.toISOString() };
     },
   );
 
