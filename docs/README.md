@@ -83,6 +83,7 @@ define the latest repairs and backup/migration work.
 | 36    | [Books on the phone](36-books-on-the-phone.md) | The firm's books kept in encrypted SQLite on the device, synced from the server, read offline; saves only online |
 | 37    | [Taxxa comparison and parity plan](37-taxxa-comparison-and-parity-plan.md) | What Taxxa does, what Hisaab already has, 74 gaps (T01-T74) and the phased plan to build them |
 | 38    | [iPhone app](38-ios-app.md) | What the owner sets up with Apple and Expo, iPhone builds, TestFlight and what is left before the App Store |
+| 39    | [Trying email, bill scanning and Tally for real](39-real-trials-checklist.md) | What the owner tries once with a real mailbox, Claude key and TallyPrime, and what counts as a pass |
 
 ## How to Use These Guides
 

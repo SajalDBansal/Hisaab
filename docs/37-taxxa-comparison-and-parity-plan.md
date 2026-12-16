@@ -359,6 +359,26 @@ The items below are the original list; all are now settled above.
    now or after phases 1-5.
 7. **AI provider for OCR (T69)** and where scanned images may be processed.
 
+### Real-use choices (16 Dec 2026)
+
+- **Deleting an account** erases the firms the person owns after 30 days. They are
+  locked at once, a download is offered first, and logging in before then cancels it.
+- Entries the person made in **other people's firms** keep their name in the history;
+  their login, email and mobile are erased.
+- The privacy policy keeps **marked blanks** for the operator's name and contact.
+
+### Real-use progress
+
+| Task | Status |
+| ---- | ------ |
+| Delete my account | Done: `POST /v1/me/delete-account` (password checked, 5 tries per 15 minutes) and migration 0057. Closing firms are refused to every member. The worker's nightly cleanup erases files first, then rows. Tests: `apps/api/tests/account-deletion.test.ts`. |
+| Privacy policy | Done at `/privacy`; the operator's details and a legal check are still needed. |
+| "Only entries they made" (T57) | Fixed. Staff with this limit could still reach colleagues' entries through invoice and order lists, order delivery, attached files, customer details, price history, reminders, notices, the send log and phone sync. They could also deliver a colleague's order and change its files. `apps/api/tests/own-records.test.ts` checks every one. Customer totals still cover the whole firm. |
+| Mailbox password (T14) | Fixed. Changing the server, port, security or user name asks for the password again, so a saved one can't be sent to someone else's server. Members without the reports right see only their own messages in the send log. |
+| `/metrics` | Now only outside production; it has no login. |
+| Packages | Known problems down from 72 to 13. The one rated high is in the API docs page, which production never serves. |
+| Real trials | Not done: [checklist](39-real-trials-checklist.md). |
+
 ## 7. Step-by-Step Plan
 
 Every new feature must follow the existing engineering rules (doc 03, doc 22):
