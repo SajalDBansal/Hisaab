@@ -120,11 +120,13 @@ function LoanContents({ detail }: { detail: LoanDetail }) {
         {access.write ? (
           <>
             <Button
+              write
               label="Edit loan"
               icon="edit-3"
               onPress={() => router.push(`/loans/new?id=${loan.id}`)}
             />
             <Button
+              write
               label="Finance journal"
               icon="plus"
               onPress={() => router.push("/journal/financing")}
@@ -137,6 +139,7 @@ function LoanContents({ detail }: { detail: LoanDetail }) {
                   onPress={() => router.push(`/loans/${loan.id}/reference`)}
                 />
                 <Button
+                  write
                   label="Accrue / settle interest"
                   icon="percent"
                   onPress={() =>
@@ -238,6 +241,7 @@ function LoanContents({ detail }: { detail: LoanDetail }) {
                 />
                 {access.write && ref.state !== "removed" ? (
                   <Button
+                    write
                     label="Remove reference"
                     icon="x"
                     onPress={() => {
@@ -260,6 +264,7 @@ function LoanContents({ detail }: { detail: LoanDetail }) {
                 maxLength={500}
               />
               <Button
+                write
                 label="Confirm removal"
                 icon="check"
                 loading={remove.isPending}

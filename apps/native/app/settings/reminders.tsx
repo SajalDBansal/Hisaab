@@ -205,6 +205,7 @@ function Rules({ saved }: { saved: ReminderSettings }) {
             Unsaved changes
           </Txt>
           <Button
+            write
             label="Save rules"
             variant="primary"
             loading={update.isPending}
@@ -280,6 +281,7 @@ function DueToday() {
                   right={
                     canSend ? (
                       <Button
+                        write
                         label="Send"
                         icon="message-circle"
                         size="sm"

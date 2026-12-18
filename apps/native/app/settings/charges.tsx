@@ -168,6 +168,7 @@ function Heads({ saved }: { saved: ChargeHead[] }) {
             }
           />
           <Button
+            write
             label="Save"
             icon="check"
             variant="primary"

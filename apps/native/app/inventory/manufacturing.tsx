@@ -48,6 +48,7 @@ export default function ManufacturingScreen() {
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
                 <Button
+                  write
                   label="Record production"
                   icon="tool"
                   variant="primary"

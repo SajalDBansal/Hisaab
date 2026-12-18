@@ -353,6 +353,7 @@ export function MoneyForm({
             </Txt>
           </View>
           <Button
+            write
             label={approval.waits ? "Send for approval" : text.saveLabel}
             variant="primary"
             onPress={save}

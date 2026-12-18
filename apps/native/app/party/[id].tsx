@@ -64,6 +64,7 @@ export default function PartyScreen() {
           title="Party"
           right={
             <IconButton
+              write
               icon="edit-2"
               label="Edit party"
               onPress={() => router.push(`/party/edit/${id}`)}
@@ -81,12 +82,14 @@ export default function PartyScreen() {
         party.data && isCustomer ? (
           <FooterBar>
             <Button
+              write
               label="Send reminder"
               disabled={party.data.balance <= 0}
               block
               onPress={() => sendReminder(party.data.party.id)}
             />
             <Button
+              write
               label="Receive payment"
               variant="primary"
               block
@@ -101,6 +104,7 @@ export default function PartyScreen() {
         ) : party.data ? (
           <FooterBar>
             <Button
+              write
               label="New purchase"
               block
               onPress={() =>
@@ -111,6 +115,7 @@ export default function PartyScreen() {
               }
             />
             <Button
+              write
               label="Make payment"
               variant="primary"
               block
@@ -310,6 +315,7 @@ function PartyBody({
 
       {refundable > 0 ? (
         <Button
+          write
           label={
             p.type === "customer"
               ? `Refund unused credit (up to ${formatINR(refundable)})`

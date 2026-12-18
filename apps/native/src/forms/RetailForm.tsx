@@ -284,6 +284,7 @@ export function RetailForm() {
             <Money value={totals.grandTotal} variant="heading" />
           </View>
           <Button
+            write
             label="Save & print"
             icon="printer"
             variant="primary"

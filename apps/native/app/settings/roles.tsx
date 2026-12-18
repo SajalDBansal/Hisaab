@@ -336,6 +336,7 @@ function RoleEditor({ draft, done }: { draft: Draft; done: () => void }) {
       {problem ? <Txt tone="give">{problem}</Txt> : null}
       <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
         <Button
+          write
           label="Save role"
           icon="check"
           variant="primary"
@@ -346,6 +347,7 @@ function RoleEditor({ draft, done }: { draft: Draft; done: () => void }) {
         <Button label="Close" icon="x" onPress={done} />
         {draft.id ? (
           <Button
+            write
             label="Delete"
             icon="trash-2"
             variant="danger"

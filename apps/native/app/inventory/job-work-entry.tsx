@@ -249,6 +249,7 @@ export default function JobWorkEntryScreen() {
               : "A principal's material is not your stock: it is counted here only."}
           </Txt>
           <Button
+            write
             label="Save"
             icon="check"
             variant="primary"

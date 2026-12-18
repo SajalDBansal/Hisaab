@@ -70,6 +70,7 @@ function Editor({
       footer={
         <FooterBar>
           <Button
+            write
             label="Save schedule"
             icon="repeat"
             variant="primary"

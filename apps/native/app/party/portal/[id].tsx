@@ -133,6 +133,7 @@ function Portal({ party }: { party: Party }) {
                   />
                 </View>
                 <Button
+                  write
                   label="Revoke link"
                   icon="x-circle"
                   loading={revoke.isPending}
@@ -174,6 +175,7 @@ function Portal({ party }: { party: Party }) {
                 </Txt>
               ) : null}
               <Button
+                write
                 label={view.link ? "Make a new link" : "Make link"}
                 icon="link"
                 variant={view.link ? "secondary" : "primary"}

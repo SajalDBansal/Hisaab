@@ -61,6 +61,7 @@ export default function OrdersScreen() {
           subtitle="Turn them into bills when ready"
           right={
             <Button
+              write
               label="New"
               size="sm"
               icon="plus"

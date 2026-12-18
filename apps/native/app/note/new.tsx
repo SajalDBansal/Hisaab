@@ -253,6 +253,7 @@ function NoteForm({
             </Txt>
           </View>
           <Button
+            write
             label={isCredit ? "Save credit note" : "Save debit note"}
             variant="primary"
             onPress={save}

@@ -57,6 +57,7 @@ export default function TransferScreen() {
       footer={
         <FooterBar>
           <Button
+            write
             label="Make owner"
             variant="danger"
             onPress={save}

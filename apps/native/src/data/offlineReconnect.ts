@@ -1,13 +1,20 @@
-/** Browsers signal connectivity immediately; native foreground retries remain in DataProvider. */
+import { addNetworkStateListener, type NetworkState } from "expo-network";
+
+const reachable = (state: NetworkState) =>
+  state.isConnected !== false && state.isInternetReachable !== false;
+
+/** The phone or browser reports a connection again (Wi-Fi or mobile data back). */
 export function subscribeOfflineReconnect(listener: () => void) {
-  // React Native also exposes window, but without DOM event methods.
-  if (
-    typeof window === "undefined" ||
-    typeof window.addEventListener !== "function" ||
-    typeof window.removeEventListener !== "function"
-  )
-    return () => {};
-  const target = window;
-  target.addEventListener("online", listener);
-  return () => target.removeEventListener("online", listener);
+  const sub = addNetworkStateListener((state) => {
+    if (reachable(state)) listener();
+  });
+  return () => sub.remove();
+}
+
+/** The phone or browser reports the connection gone, before any request fails. */
+export function subscribeConnectionLost(listener: () => void) {
+  const sub = addNetworkStateListener((state) => {
+    if (!reachable(state)) listener();
+  });
+  return () => sub.remove();
 }

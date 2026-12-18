@@ -126,6 +126,7 @@ function EntryForm({ accounts }: { accounts: AccountInfo[] }) {
         onPress={() => setPicker("account")}
       />
       <Button
+        write
         label="New ledger"
         icon="plus"
         onPress={() => router.push("/account/new")}
@@ -177,6 +178,7 @@ function EntryForm({ accounts }: { accounts: AccountInfo[] }) {
           ) : null}
         </View>
         <Button
+          write
           label="Save entry"
           icon="check"
           variant="primary"

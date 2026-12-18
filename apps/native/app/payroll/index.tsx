@@ -135,6 +135,7 @@ export default function PayrollScreen() {
               {(rows) => (
                 <View style={{ gap: space.sm }}>
                   <Button
+                    write
                     label="Add an employee"
                     icon="user-plus"
                     variant="primary"

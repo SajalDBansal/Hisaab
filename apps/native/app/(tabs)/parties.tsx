@@ -50,6 +50,7 @@ export default function PartiesScreen() {
           title="Parties"
           right={
             <Button
+              write
               label="Add party"
               size="sm"
               icon="plus"

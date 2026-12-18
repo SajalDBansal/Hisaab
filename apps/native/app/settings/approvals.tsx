@@ -86,6 +86,7 @@ function Form({ saved }: { saved: ApprovalSettingsView }) {
       </Txt>
       {canEdit ? (
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"

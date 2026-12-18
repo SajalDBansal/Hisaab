@@ -50,6 +50,7 @@ export default function ItemScreen() {
           title="Item"
           right={
             <IconButton
+              write
               icon="edit-2"
               label="Edit item"
               onPress={() => router.push(`/item/edit/${id}`)}
@@ -366,6 +367,7 @@ function VariantsSection({ d }: { d: ItemDetail }) {
   if (!isVariantParent(item))
     return d.qty === 0 && item.kind !== "service" ? (
       <Button
+        write
         label="Make sizes, colours… (variants)"
         icon="layers"
         size="sm"
@@ -393,6 +395,7 @@ function VariantsSection({ d }: { d: ItemDetail }) {
         />
       ))}
       <Button
+        write
         label="Add values"
         icon="plus"
         size="sm"

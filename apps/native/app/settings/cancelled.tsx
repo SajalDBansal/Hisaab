@@ -104,6 +104,7 @@ function Row({ entry, last }: { entry: CancelledEntry; last: boolean }) {
       right={
         <View style={{ gap: 6 }}>
           <Button
+            write
             label="Restore"
             size="sm"
             onPress={run}

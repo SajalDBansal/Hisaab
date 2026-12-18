@@ -276,6 +276,7 @@ function PriceListEditor({
           />
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <Button
+              write
               label="Import pasted rows"
               size="sm"
               disabled={!csv.trim()}
@@ -320,6 +321,7 @@ function PriceListEditor({
       />
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"

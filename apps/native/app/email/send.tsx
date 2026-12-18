@@ -173,6 +173,7 @@ function Compose(props: {
       />
       <FooterBar>
         <Button
+          write
           label="Send email"
           icon="send"
           variant="primary"

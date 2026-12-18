@@ -37,8 +37,10 @@ the server, and readable offline without pressing "Download books".
 | Every sync | It asks `replica/changes?since=<cursor>` for the records changed since then, and writes them and the new cursor in one SQLite transaction. |
 | Sync triggers | A live "changed" notice (about 0.3 s after any save; the screens refresh after the sync), each save made on this phone (before the save returns), opening the app, returning to it, reconnecting, and every 60 s. |
 | Checking | After the first download and every 20th sync, a checksum of every row is compared with the server's. A mismatch downloads the books again. |
-| Offline | The first failed request (or the browser's offline event) shows "Offline - view only". Book screens keep reading the phone. They are computed by the same `@repo/core` functions the server uses, so the numbers match. |
-| Back online | The next answer (a probe every 5 s) ends offline mode and starts a sync at once. Saves wait for it ("Updating your books…"). |
+| Offline | The first failed request, or the phone's network state (`expo-network`; the browser's offline event on web), turns the header icon grey (cloud with a line). Book screens keep reading the phone. They are computed by the same `@repo/core` functions the server uses, so the numbers match. |
+| Header icon | Always shown, at the right of every header: green cloud online, grey crossed cloud offline, a spinner while the books update. Tap it for Offline books. Same for every role. |
+| Writing offline | Buttons that add or change entries (`write` on `Button` / `IconButton`, and the "+" tab) look disabled with a lock. A tap shows "You're offline. Connect to add or change entries." and does nothing. A form opened offline (`isFormRoute`) shows that notice instead of the form; a form already open when the connection drops stays, and its save is refused. |
+| Back online | The phone's network state, or the next answer (a probe every 5 s), ends offline mode. The phone syncs its books, then every open screen refetches. A form held offline opens by itself. Saves wait for the sync. |
 | Sign-out, or a server restore | The copy is wiped. |
 
 ## Consistency
@@ -81,6 +83,7 @@ the server, and readable offline without pressing "Download books".
 | SQLite store / web store | `apps/native/src/replica/sqlStore.ts`, `replicaStore.ts`, `replicaStore.web.ts` |
 | Phone reads, save gate (`phoneFirstServices`, `PHONE_READS`), offline services | `apps/native/src/replica/localServices.ts` |
 | Lifecycle, switching and banners | `useReplica.ts`, `DataProvider.tsx`, `OfflineBooksStatus.tsx`, Offline books screen |
+| Online state, header icon, greyed writes, held forms | `useOnline.ts`, `offlineReconnect.ts`, `ConnectionIcon.tsx`, `Button.tsx`, `Screen.tsx`, `isFormRoute` in `navigation.ts` |
 | Forms and lists open only for roles the server lets use them (`CREATE_SCREENS`, `READ_SCREENS`) | `apps/native/app/_layout.tsx` |
 | Saves don't wait for every open screen to refresh before the form closes | `useServiceMutation` in `apps/native/src/data/scopedHooks.ts` |
 
@@ -128,6 +131,21 @@ the server, and readable offline without pressing "Download books".
 | Accountant offline while the owner saves, then back online | the sale is on screen 0.15 s after reconnecting |
 | Owner promotes the viewer; the viewer's next save | accepted |
 | Owner demotes them again; their next save | refused at once |
+
+- Phone-sized browser (390 x 844, touch), 3,106 entries, owner and sales
+  staff, every screen online and then offline (2026-12-18):
+
+| Check | Result |
+| --- | --- |
+| Screens opened | 120 online, 120 offline, no page errors, nothing wider than the screen |
+| Time to show a screen (median / 90th percentile) | online 60 / 152 ms, offline 29 / 44 ms |
+| Slowest | Parties online 1.2 s (first list after sign-in), everything else under 0.8 s |
+| App opened again while signed in | 2.7 s to the home screen |
+| Header icon turns grey after the connection drops | 12 ms (sales staff: 9 ms) |
+| New sale, Edit party, Edit entry, Save firm details, "+" tab, offline | toast shown, nothing opened |
+| Forms opened offline | notice shown on every form screen; opens by itself on reconnect |
+| A party added on the server while the phone is offline | on screen 0.2 s after reconnecting, no reload |
+| Found and fixed | the item's stock movements said "You're offline" while online: the read-only guard took `movementPage` for a write (it starts with "move"). Names now match whole verbs. |
 
 ## Before release
 

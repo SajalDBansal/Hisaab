@@ -110,6 +110,7 @@ function Detail({ entry }: { entry: SettlementRecord }) {
             onChange={setConfirmed}
           />
           <Button
+            write
             label="Reverse settlement"
             icon="rotate-ccw"
             disabled={!confirmed || reason.trim().length < 3}

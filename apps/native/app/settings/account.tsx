@@ -224,6 +224,7 @@ export default function AccountScreen() {
       ) : null}
       {me ? (
         <Button
+          write
           label="Delete my account"
           variant="ghost"
           onPress={() => router.push("/settings/delete-account" as Href)}

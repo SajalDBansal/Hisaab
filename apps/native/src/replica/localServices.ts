@@ -7,8 +7,9 @@ import { OfflineWriteError } from "@/data/offlineOperation";
 // can be created or changed offline: every write is refused with the usual
 // "you need to be online" message, before it touches anything.
 
+// A whole verb only: movementPage, transfers, cancelled and settings are reads.
 const WRITE =
-  /^(create|update|cancel|remove|delete|allocate|invite|transfer|mark|set|save|add|post|close|approve|restore|reverse|import|apply|record|upload|switchTo|send|convert|fulfil|clear|reset|confirm|attach|reconcile|enable|disable|move|split|link|unlink|reopen|change)/;
+  /^(create|update|cancel|remove|delete|allocate|invite|transfer|mark|set|save|add|post|close|approve|restore|reverse|import|apply|record|upload|switchTo|send|convert|fulfil|clear|reset|confirm|attach|reconcile|enable|disable|move|split|link|unlink|reopen|change)(?=[A-Z]|$)/;
 
 function readOnly<T extends object>(service: T): T {
   return new Proxy(service, {

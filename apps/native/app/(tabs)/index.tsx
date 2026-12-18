@@ -135,25 +135,37 @@ function Dashboard({ d, canCreate }: { d: DashboardData; canCreate: boolean }) {
     actions: (
       <ChipRow>
         <Button
+          write
           label={"New Sale"}
           icon="plus"
           variant="primary"
           onPress={() => router.push("/sale/new")}
         />
         <Button
+          write
           label={"Receive Payment"}
           onPress={() => router.push("/receipt/new")}
         />
         <Button
+          write
           label={"Pay Supplier"}
           onPress={() => router.push("/payment/new")}
         />
         <Button
+          write
           label={"Add Expense"}
           onPress={() => router.push("/expense/new")}
         />
-        <Button label={"Add Party"} onPress={() => router.push("/party/new")} />
-        <Button label={"Add Item"} onPress={() => router.push("/item/new")} />
+        <Button
+          write
+          label={"Add Party"}
+          onPress={() => router.push("/party/new")}
+        />
+        <Button
+          write
+          label={"Add Item"}
+          onPress={() => router.push("/item/new")}
+        />
       </ChipRow>
     ),
     cash: (

@@ -254,6 +254,9 @@ test("offline, reads come from the phone's books and every save is refused", asy
       services.voucherService.cancel("v", "r"),
       /need to be online/,
     );
+    // Reads whose names start like a write verb still read.
+    const moves = await services.itemService.movementPage("none", {});
+    assert.deepEqual(moves.items, []);
     await assert.rejects(
       services.bookControlService.get(),
       /needs a connection/,

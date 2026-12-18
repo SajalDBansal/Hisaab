@@ -91,6 +91,7 @@ export default function NewAccountScreen() {
       footer={
         <FooterBar>
           <Button
+            write
             label="Create ledger"
             icon="check"
             variant="primary"

@@ -109,7 +109,7 @@ function Entry({
                 onChangeText={setReviewNote}
                 multiline
               />
-              <Button
+              <Button write
                 label="Record review and keep original"
                 disabled={busy || reviewNote.trim().length < 10}
                 onPress={() =>
@@ -165,7 +165,7 @@ function Entry({
           />
         ) : null}
         {!terminal(entry) && !quarantine ? (
-          <Button
+          <Button write
             label={
               conflict ? "Discard rejected request" : "Cancel original request"
             }
@@ -239,7 +239,7 @@ function Entry({
                   keyboardType="number-pad"
                 />
               ) : null}
-              <Button
+              <Button write
                 label="Confirm replacement"
                 icon="check"
                 size="sm"
@@ -343,7 +343,7 @@ export default function OfflineBooksScreen() {
                 tone="warn"
                 text="Server recovery detected. Automatic saves are paused. Review every retained request below, including completed history. Existing attachments remain in Pending uploads and require their own original-record check."
               />
-              <Button
+              <Button write
                 label="Resume new work after review"
                 disabled={
                   busy ||

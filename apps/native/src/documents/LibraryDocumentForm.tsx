@@ -163,6 +163,7 @@ function LibraryFields() {
       footer={
         <FooterBar>
           <Button
+            write
             label="Upload documents"
             icon="upload"
             variant="primary"

@@ -187,6 +187,7 @@ function Editor({
             onPress={() => setRows(DEFAULT_TAX_SECTIONS.map(toDraft))}
           />
           <Button
+            write
             label="Save"
             icon="check"
             variant="primary"

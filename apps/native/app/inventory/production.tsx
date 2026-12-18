@@ -131,6 +131,7 @@ export default function ProductionScreen() {
             Nothing is posted to the accounts.
           </Txt>
           <Button
+            write
             label="Save production"
             icon="check"
             variant="primary"

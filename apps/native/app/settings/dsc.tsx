@@ -119,6 +119,7 @@ function Certificate({
           <View style={{ flexDirection: "row", gap: space.sm }}>
             {status.state !== "expired" ? (
               <Button
+                write
                 label={cert.active ? "Stop signing" : "Use for signing"}
                 icon={cert.active ? "pause" : "check"}
                 style={{ flex: 1 }}
@@ -132,6 +133,7 @@ function Certificate({
               />
             ) : null}
             <Button
+              write
               label="Remove"
               icon="trash-2"
               style={{ flex: 1 }}
@@ -184,6 +186,7 @@ function Upload() {
           autoCapitalize="none"
         />
         <Button
+          write
           label="Upload"
           icon="shield"
           variant="primary"

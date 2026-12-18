@@ -43,17 +43,20 @@ export default function AccountingWorkspace() {
       <TaxScopeFilter />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         <Button
+          write
           label="New ledger"
           icon="plus"
           variant="primary"
           onPress={() => router.push("/account/new")}
         />
         <Button
+          write
           label="Loan / capital"
           icon="repeat"
           onPress={() => router.push("/journal/financing")}
         />
         <Button
+          write
           label="Journal"
           icon="edit-3"
           onPress={() => router.push("/journal/new")}
@@ -66,11 +69,13 @@ export default function AccountingWorkspace() {
           />
         ) : null}
         <Button
+          write
           label="Customer"
           icon="user-plus"
           onPress={() => router.push("/party/new?type=customer")}
         />
         <Button
+          write
           label="Supplier"
           icon="user-plus"
           onPress={() => router.push("/party/new?type=supplier")}

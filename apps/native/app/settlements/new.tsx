@@ -254,6 +254,7 @@ function SettlementForm({
         onChange={setConfirmed}
       />
       <Button
+        write
         label="Post settlement"
         icon="check"
         variant="primary"
