@@ -22,6 +22,7 @@ import { bookControlError } from "../../lib/book-errors";
 import {
   canReadBooks,
   canReadParty,
+  canReadEntry,
   canReadVoucher,
   ledgerForRead,
 } from "../../lib/read-permissions";
@@ -137,12 +138,12 @@ async function liveRecord(
   firmId: string,
   entity: PushEntity,
   role: Role,
+  userId: string,
   id?: string,
 ) {
   if (!id) return null;
   if (entity === "voucher") {
-    const type = await syncRepo.voucherType(db, firmId, id);
-    if (!type || !canReadVoucher(role, type)) return null;
+    if (!(await canReadEntry(db, firmId, role, id, userId))) return null;
     return vouchersService.get(db, firmId, id);
   }
   if (entity === "party") {
@@ -273,6 +274,7 @@ async function canReadChange(
   firmId: string,
   change: ChangeRow,
   role: Role,
+  userId: string,
 ) {
   if (canReadBooks(role)) return true;
   switch (change.entity) {
@@ -280,12 +282,13 @@ async function canReadChange(
       const row = await syncRepo.party(db, firmId, change.entityId);
       return !!row && canReadParty(role, row.type);
     }
-    case "voucher": {
-      const type = await syncRepo.voucherType(db, firmId, change.entityId);
-      return !!type && canReadVoucher(role, type);
-    }
+    case "voucher":
+      return canReadEntry(db, firmId, role, change.entityId, userId);
     case "document": {
-      return documentsRepo.canRead(db, firmId, change.entityId, role);
+      return documentsRepo.canRead(db, firmId, change.entityId, {
+        role,
+        userId,
+      });
     }
     case "item":
     case "ledger":
@@ -454,6 +457,7 @@ async function pushOne(
               ctx.firmId,
               mutation.entity,
               ctx.role,
+              ctx.userId,
               id,
             );
       result = conflictOf(mutation, failure, current);
@@ -562,6 +566,7 @@ export const syncService = {
     firmId: string,
     params: { since: number; limit: number },
     role: Role,
+    userId: string,
   ): Promise<SyncChanges> {
     if (params.since > (await syncRepo.latestCursor(db, firmId)))
       throw new AppError(
@@ -573,7 +578,7 @@ export const syncService = {
     const page = rows.slice(0, params.limit);
     const items: SyncChange[] = [];
     for (const change of page) {
-      if (await canReadChange(db, firmId, change, role))
+      if (await canReadChange(db, firmId, change, role, userId))
         items.push(await toChange(db, firmId, change, role));
     }
     return {
@@ -596,6 +601,20 @@ export const syncService = {
         ctx.role,
         await pushOne(db, ctx, mutation),
       );
+      // A saved answer may predate a limit to one's own records.
+      if (
+        "code" in result &&
+        result.entity === "voucher" &&
+        result.current &&
+        !(await canReadEntry(
+          db,
+          ctx.firmId,
+          ctx.role,
+          (result.current as { id: string }).id,
+          ctx.userId,
+        ))
+      )
+        result.current = null;
       if ("code" in result) conflicts.push(result);
       else applied.push(result);
     }

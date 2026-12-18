@@ -30,7 +30,7 @@ import {
 import { AppError } from "@repo/backend/lib/app-error";
 import { assertOpenPeriod } from "@repo/backend/lib/book-period";
 import { withFirmWrite } from "@repo/backend/lib/firm-write";
-import { requireVoucherTypeRead } from "../../lib/read-permissions";
+import { requireVoucherRead } from "../../lib/read-permissions";
 import { notFound } from "@repo/backend/modules/masters/shared";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
 import { loadSalesControls } from "@repo/backend/modules/salesControls/salesControls.repo";
@@ -86,7 +86,6 @@ async function roleInTransaction(tx: FulfillmentTx, actor: FulfillmentActor) {
 }
 
 function requireWrite(role: Role, source: FulfillmentVoucher) {
-  requireVoucherTypeRead(role, source.type);
   if (!can(role, source.type === "purchase-order" ? "purchase" : "sales"))
     throw new AppError(
       "FORBIDDEN",
@@ -170,13 +169,24 @@ export function validateCreatedFulfillments(
 }
 
 export const orderFulfillmentService = {
-  async get(db: Db, firmId: string, role: Role, id: string) {
+  async get(
+    db: Db,
+    firmId: string,
+    reader: { role: Role; id: string },
+    id: string,
+  ) {
     return db.transaction(
       async (tx) => {
         const graph = await loadOrderGraph(tx, firmId);
         const source = graph.vouchers.find((v) => v.id === id);
         if (!source || !isOrderType(source.type)) throw notFound("order");
-        requireVoucherTypeRead(role, source.type);
+        await requireVoucherRead(
+          tx as unknown as Db,
+          firmId,
+          reader.role,
+          id,
+          reader.id,
+        );
         const balances = core(() =>
           orderLineBalances(
             source,
@@ -259,6 +269,13 @@ export const orderFulfillmentService = {
       const graph = await loadOrderGraph(tx, actor.firmId);
       const source = graph.vouchers.find((v) => v.id === id);
       if (!source || !isOrderType(source.type)) throw notFound("order");
+      await requireVoucherRead(
+        tx as unknown as Db,
+        actor.firmId,
+        role,
+        id,
+        actor.id,
+      );
       requireWrite(role, source);
       const [replay] = await tx
         .select()

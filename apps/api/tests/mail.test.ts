@@ -283,6 +283,22 @@ test(
           .statusCode,
         409,
       );
+      // The saved password never goes to another server or login.
+      for (const change of [
+        { host: "smtp.elsewhere.invalid" },
+        { port: 465 },
+        { security: "ssl" },
+        { username: "other@example.invalid" },
+      ]) {
+        const moved = await call(
+          "PUT",
+          "/v1/settings/email",
+          { ...mailbox, ...change, password: undefined },
+          { "if-match": "2" },
+        );
+        assert.equal(moved.statusCode, 400, JSON.stringify(change));
+        assert.match(moved.body, /Enter the password again/);
+      }
       const view = await ok<{ version: number; fromName: string }>(
         "GET",
         "/v1/settings/email",

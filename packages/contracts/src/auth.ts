@@ -91,6 +91,20 @@ export const TwoFactorStatus = z.object({
 });
 export type TwoFactorStatus = z.infer<typeof TwoFactorStatus>;
 
+/** Deleting one's own account: the password is asked again. */
+export const AccountDeletionInput = z.object({
+  password: z
+    .string("Enter your password.")
+    .min(1, "Enter your password.")
+    .max(128),
+});
+
+export const AccountDeletion = z.object({
+  /** Permanently deleted after this moment; logging in before it cancels. */
+  deleteAfter: IsoDateTime,
+});
+export type AccountDeletion = z.infer<typeof AccountDeletion>;
+
 export const SessionInfo = z.object({
   id: Id,
   platform: Platform,

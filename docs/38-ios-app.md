@@ -19,10 +19,12 @@ These need a decision or work first:
 1. **The server must be live.** A production build always uses
    `https://api.hisaab.sajaldbansal.com` with login on. Until that server runs,
    use the `preview` build.
-2. **Account deletion.** People can sign up in the app, so Apple asks for a way to
-   delete the account inside the app (App Review guideline 5.1.1). Hisaab has none
-   yet. Add it before sending the app for review.
-3. **Privacy policy.** App Store Connect needs a public link to one.
+2. **Account deletion.** Done: Settings → Account → Delete my account, as Apple asks
+   (App Review guideline 5.1.1). Tell the reviewer where it is.
+3. **Privacy policy.** Written at `/privacy` on the website. Fill in the operator name,
+   contact email, hosting provider and date (`NEXT_PUBLIC_*` in `apps/web/.env.example`),
+   have it checked, publish the website, then set `EXPO_PUBLIC_PRIVACY_URL` for the app
+   and give App Store Connect the same link.
 4. **Encryption question.** The books on the phone are encrypted with SQLCipher, not
    only with Apple's own encryption. App Store Connect asks about this for each
    build. Answer it yourself; the app settings leave it unanswered on purpose.

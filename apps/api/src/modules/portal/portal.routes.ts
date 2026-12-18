@@ -23,6 +23,7 @@ import {
   truncateIp,
 } from "@repo/core";
 import { schema, type Db } from "@repo/backend/db/client";
+import { firmClosingOn } from "@repo/backend/modules/account-deletion/account-deletion";
 import { AppError } from "@repo/backend/lib/app-error";
 import {
   loadFirmFeatures,
@@ -234,6 +235,7 @@ export async function portalRoutes(
       .from(schema.portalLinks)
       .where(eq(schema.portalLinks.id, id));
     if (!row || row.revokedAt || row.expiresAt <= new Date()) throw invalid();
+    if (await firmClosingOn(db, row.firmId)) throw invalid();
     const { features } = await loadFirmFeatures(db, row.firmId);
     if (!features.portal) throw invalid();
     const books = await loadReportSnapshot(db, row.firmId);

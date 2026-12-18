@@ -47,6 +47,7 @@ import { registerObservability } from "./plugins/observability";
 import { registerRateLimits } from "./plugins/rate-limit";
 import { registerSecurity } from "./plugins/security";
 import { registerSwagger } from "./plugins/swagger";
+import { metricsText } from "./lib/metrics";
 import { settingsRoutes } from "./modules/settings/settings.routes";
 import { securityRoutes } from "./modules/settings/security.routes";
 import { auditRoutes } from "./modules/settings/audit.routes";
@@ -209,14 +210,20 @@ export async function buildApp({
   app.addHook("onClose", async () => pdfStorage?.close());
   registerCacheHelpers(app, redis, (event) => publishLive(db, event));
   registerBooksCache(app);
-  if (env.NODE_ENV !== "production") await registerSwagger(app);
+  if (env.NODE_ENV !== "production") {
+    await registerSwagger(app);
+    // No login on this page, so it never opens on a public server.
+    app.get("/metrics", async (_req, reply) =>
+      reply.type("text/plain; version=0.0.4").send(metricsText()),
+    );
+  }
   const auth = createAuth({ env, db, email, log: app.log });
   await registerAuth(app, auth, db);
 
   registerFirmContext(app, db);
 
   await app.register(systemRoutes, { readyChecks });
-  await app.register(meRoutes, { db, auth, prefix: "/v1" });
+  await app.register(meRoutes, { db, auth, email, prefix: "/v1" });
   await app.register(firmRoutes, { db, auth, prefix: "/v1" });
   await app.register(partyRoutes, { db, prefix: "/v1" });
   await app.register(itemRoutes, { db, prefix: "/v1" });

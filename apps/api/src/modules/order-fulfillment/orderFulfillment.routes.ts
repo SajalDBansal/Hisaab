@@ -28,7 +28,7 @@ export async function orderFulfillmentRoutes(
       orderFulfillmentService.get(
         options.db,
         req.firm.id,
-        req.firm.role,
+        { role: req.firm.role, id: req.user.id },
         req.params.id,
       ),
   );

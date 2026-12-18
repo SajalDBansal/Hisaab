@@ -37,3 +37,6 @@ export const API_URL =
 
 // Set EXPO_PUBLIC_REQUIRE_LOGIN=false to work on the screens with the mock data and no API running.
 export const REQUIRE_LOGIN = process.env.EXPO_PUBLIC_REQUIRE_LOGIN !== "false";
+
+// The public privacy policy (the website's /privacy page). App stores need a link to it inside the app.
+export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() || null;

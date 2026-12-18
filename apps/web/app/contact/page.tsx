@@ -61,7 +61,7 @@ export default function ContactPage() {
             process has been agreed.
           </p>
           <Link className="text-link" href="/privacy">
-            Read the product data overview <ArrowUpRight size={18} />
+            Read the privacy policy <ArrowUpRight size={18} />
           </Link>
         </section>
       </div>

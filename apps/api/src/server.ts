@@ -63,7 +63,11 @@ const app = await buildApp({
       ? anthropicBillReader(env.ANTHROPIC_API_KEY)
       : undefined,
   email: recovery
-    ? { sendCode: noRecoveryEmail, sendInvite: noRecoveryEmail }
+    ? {
+        sendCode: noRecoveryEmail,
+        sendInvite: noRecoveryEmail,
+        sendDeletionNotice: noRecoveryEmail,
+      }
     : env.RESEND_API_KEY
       ? resendSender(env.RESEND_API_KEY, env.EMAIL_FROM)
       : logSender((message) => app.log.warn(message)),

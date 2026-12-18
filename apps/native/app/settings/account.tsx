@@ -1,8 +1,8 @@
 import type { FirmSummary, MyInvitation, SessionInfo } from "@repo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ROLES, type Role } from "@repo/core";
-import { router } from "expo-router";
-import { View } from "react-native";
+import { router, type Href } from "expo-router";
+import { Linking, View } from "react-native";
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   Txt,
   showError,
 } from "@/components";
-import { REQUIRE_LOGIN } from "@/auth/config";
+import { PRIVACY_URL, REQUIRE_LOGIN } from "@/auth/config";
 import { api } from "@/auth/api";
 import { useAuth } from "@/auth/AuthProvider";
 import { TwoFactorCard } from "@/auth/TwoFactorCard";
@@ -220,6 +220,20 @@ export default function AccountScreen() {
               () => void auth.signOut(),
             )
           }
+        />
+      ) : null}
+      {me ? (
+        <Button
+          label="Delete my account"
+          variant="ghost"
+          onPress={() => router.push("/settings/delete-account" as Href)}
+        />
+      ) : null}
+      {PRIVACY_URL ? (
+        <Button
+          label="Privacy policy"
+          variant="ghost"
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
         />
       ) : null}
     </Screen>

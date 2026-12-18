@@ -18,7 +18,11 @@ import { z } from "zod";
 import type { Db } from "@repo/backend/db/client";
 import { notFound } from "@repo/backend/modules/masters/shared";
 import { loadReportBooks } from "@repo/backend/modules/reports/books";
-import { canReadParty, forbiddenRead } from "../../lib/read-permissions";
+import {
+  canReadParty,
+  forbiddenRead,
+  ownVoucherIds,
+} from "../../lib/read-permissions";
 
 type PartyType = "customer" | "supplier";
 
@@ -88,7 +92,15 @@ export async function tradeRateRoutes(
           req.params.id,
           req.firm.role,
         );
-        return tradeRateHistory(books, party, req.params.itemId);
+        const own = await ownVoucherIds(
+          tx,
+          req.firm.id,
+          req.firm.role,
+          req.user.id,
+        );
+        return tradeRateHistory(books, party, req.params.itemId).filter(
+          (row) => !own || own.has(row.voucherId),
+        );
       }),
   );
 

@@ -39,7 +39,7 @@ import {
   type MailTransport,
 } from "@repo/backend/modules/mail/transport";
 import { printVoucher } from "@repo/backend/modules/vouchers/print";
-import { requireVoucherRead } from "../../lib/read-permissions";
+import { canReadBooks, requireVoucherRead } from "../../lib/read-permissions";
 
 const Ok = z.object({ ok: z.literal(true) });
 const Queued = z.object({ message: MessageLogRow });
@@ -147,7 +147,14 @@ export async function mailRoutes(
         response: { 200: z.array(MessageLogRow) },
       },
     },
-    async (req) => listMessages(db, req.firm.id, req.query),
+    async (req) =>
+      listMessages(
+        db,
+        req.firm.id,
+        req.query,
+        // Without the reports right, only what they sent themselves.
+        canReadBooks(req.firm.role) ? undefined : req.user.id,
+      ),
   );
 
   /** One message for the queue: refused, before anything is saved, when no mailbox is set up. */

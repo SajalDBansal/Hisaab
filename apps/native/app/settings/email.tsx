@@ -2,7 +2,7 @@ import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { MailboxInput, type MailboxView } from "@repo/contracts";
-import { can } from "@repo/core";
+import { MAIL_PASSWORD_AGAIN, can, mailServerChanged } from "@repo/core";
 import {
   Button,
   Card,
@@ -27,7 +27,8 @@ import { space } from "@/theme";
 
 /**
  * Email from the firm's own mailbox over SMTP (doc 37, T14). The password is
- * sealed on the server and never shown again; leave it empty to keep it.
+ * sealed on the server and never shown again; leave it empty to keep it, unless
+ * the server or user name changes.
  */
 export default function EmailSettingsScreen() {
   const box = useMailbox();
@@ -82,6 +83,9 @@ function Form({ saved }: { saved: MailboxView }) {
       errors[String(issue.path[0])] ??= issue.message;
   if (!saved.configured && !draft.password)
     errors.password = "Enter the mailbox password.";
+  const keepsPassword = saved.passwordSet && !mailServerChanged(saved, input);
+  if (saved.configured && !keepsPassword && !draft.password)
+    errors.password = MAIL_PASSWORD_AGAIN;
   const err = (k: string) => (showErrors ? errors[k] : undefined);
 
   const submit = async () => {
@@ -151,13 +155,13 @@ function Form({ saved }: { saved: MailboxView }) {
             error={err("username")}
           />
           <TextField
-            label={saved.passwordSet ? "Password (saved)" : "Password"}
+            label={keepsPassword ? "Password (saved)" : "Password"}
             value={draft.password}
             onChangeText={(password) => set({ password })}
             secureTextEntry
             autoCapitalize="none"
             placeholder={
-              saved.passwordSet ? "Leave empty to keep it" : "App password"
+              keepsPassword ? "Leave empty to keep it" : "App password"
             }
             error={err("password")}
           />

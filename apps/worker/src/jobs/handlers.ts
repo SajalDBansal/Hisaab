@@ -20,6 +20,10 @@ import {
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import { runDocumentCleanup } from "@repo/backend/modules/documents/cleanup";
 import type { DocumentCleanupStorage } from "@repo/backend/modules/documents/cleanup-storage";
+import {
+  purgeDueAccounts,
+  type FirmFileStorage,
+} from "@repo/backend/modules/account-deletion/account-deletion";
 import { deliverMessage } from "@repo/backend/modules/mail/mail.service";
 import type { MailTransport } from "@repo/backend/modules/mail/transport";
 
@@ -30,7 +34,7 @@ export type JobContext = {
   jobs?: JobQueueClient;
   pdf?: { storage: PdfStorage; render: PdfRenderer; dscKey?: Buffer };
   backup?: { run(): Promise<unknown> };
-  documentStorage?: DocumentCleanupStorage;
+  documentStorage?: DocumentCleanupStorage & Partial<FirmFileStorage>;
   // Email from firms' own mailboxes (doc 37, T14); absent without MAIL_SECRET_KEY.
   mail?: { key: Buffer; transport: MailTransport };
   signal?: AbortSignal;
@@ -97,6 +101,18 @@ export async function handleJob<K extends QueueName>(
 
 async function runCleanup(ctx: JobContext) {
   const idempotencyKeys = await purgeOldKeys(ctx.db);
-  ctx.log.info({ idempotencyKeys }, "Nightly cleanup finished");
-  return { idempotencyKeys };
+  const { removeFirmFiles } = ctx.documentStorage ?? {};
+  const { accounts, firms, failed } = await purgeDueAccounts(
+    ctx.db,
+    removeFirmFiles && { removeFirmFiles },
+    { signal: ctx.signal },
+  );
+  ctx.log.info(
+    { idempotencyKeys, accounts, firms, failed: failed.length },
+    "Nightly cleanup finished",
+  );
+  // The others are done; failing the job reports these and retries them.
+  if (failed.length)
+    throw new AggregateError(failed, "Some accounts could not be deleted.");
+  return { idempotencyKeys, accounts, firms };
 }

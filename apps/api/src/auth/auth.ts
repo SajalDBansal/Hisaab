@@ -11,6 +11,7 @@ import { maskEmail } from "../lib/mask";
 import { firmAccess } from "./access";
 import { endOtherSessions, readClient, tokenFromCookie } from "./sessionRules";
 import { guardSessionCreate, isPendingChallenge } from "./twoFactorRules";
+import { cancelAccountDeletion } from "@repo/backend/modules/account-deletion/account-deletion";
 import { safeError } from "@repo/backend/lib/safe-error";
 import { authLogger } from "./logging";
 
@@ -189,6 +190,8 @@ export function createAuth({ env, db, email, log }: AuthDeps) {
                 message:
                   "Another login replaced this session. Continue on the other device.",
               });
+            // Coming back within the waiting time keeps the account and its firms.
+            await cancelAccountDeletion(db, session.userId);
           },
         },
       },

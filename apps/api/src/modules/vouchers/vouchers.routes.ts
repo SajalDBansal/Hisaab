@@ -42,7 +42,9 @@ import {
 } from "@repo/backend/modules/server-pdf/server-pdf.service";
 import type { PdfStorage } from "@repo/backend/modules/server-pdf/storage";
 import {
+  onlyOwn,
   ownRecordsFilter,
+  ownVoucherIds,
   readableVoucherTypes,
   requireVoucherRead,
   requireVoucherTypeRead,
@@ -100,6 +102,8 @@ export async function voucherRoutes(
       IdParams.parse(req.params).id,
       req.user.id,
     );
+  const ownIds = (req: FastifyRequest) =>
+    ownVoucherIds(db, req.firm.id, req.firm.role, req.user.id);
   typed.post(
     "/sales/split",
     {
@@ -203,7 +207,10 @@ export async function voucherRoutes(
     },
     async (req) => {
       requireVoucherTypeRead(req.firm.role, req.query.type);
-      return vouchersService.invoices(db, req.firm.id, req.query.type);
+      return onlyOwn(
+        await vouchersService.invoices(db, req.firm.id, req.query.type),
+        await ownIds(req),
+      );
     },
   );
 
@@ -218,7 +225,10 @@ export async function voucherRoutes(
     },
     async (req) => {
       requireVoucherTypeRead(req.firm.role, req.query.type);
-      return vouchersService.orders(db, req.firm.id, req.query.type);
+      return onlyOwn(
+        await vouchersService.orders(db, req.firm.id, req.query.type),
+        await ownIds(req),
+      );
     },
   );
 

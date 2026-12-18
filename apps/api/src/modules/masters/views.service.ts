@@ -28,6 +28,9 @@ import {
   canReadParty,
   canReadVoucher,
   forbiddenRead,
+  onlyOwn,
+  onlyOwnBills,
+  ownVoucherIds,
 } from "../../lib/read-permissions";
 import {
   loadReportBooks,
@@ -77,6 +80,7 @@ export async function readParty(
   firmId: string,
   id: string,
   role: Role,
+  userId: string,
 ) {
   const row = await partiesRepo.get(db, firmId, id);
   if (!row) throw notFound("party");
@@ -87,6 +91,8 @@ export async function readParty(
   // The party screen's open bills feed payment TDS, which needs their GST-free value.
   const bills = partyBills(party, vouchers, today(), { taxable: true });
   const balance = partyBalance(party, vouchers);
+  // The totals are the customer's; the entries listed are only the caller's own.
+  const own = await ownVoucherIds(db, firmId, role, userId);
   return {
     ...party,
     party,
@@ -95,13 +101,13 @@ export async function readParty(
     unallocated: unallocatedMoney(party, vouchers),
     unappliedCredit: unappliedNoteCredit(party, vouchers, today()),
     refundable: refundableByBook(party, books, today(), today()),
-    bills,
-    openBills: openBills(bills),
+    bills: onlyOwnBills(bills, own),
+    openBills: onlyOwnBills(openBills(bills), own),
     ageing: ageing(bills),
     overLimitBy:
       party.creditLimit > 0 ? Math.max(balance - party.creditLimit, 0) : 0,
     transactions: newestFirst(
-      vouchers.filter(
+      onlyOwn(vouchers, own).filter(
         (v) =>
           v.status !== "draft" &&
           canReadVoucher(role, v.type) &&

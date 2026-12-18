@@ -112,3 +112,20 @@ export const MAIL_ERROR_TEXT: Record<MailErrorCategory, string> = {
   setup: "Email isn't set up for this firm.",
   unknown: "The email couldn't be sent.",
 };
+
+type MailServer = {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+};
+
+/** A saved password only goes to the server and login it was typed for. */
+export const mailServerChanged = (saved: MailServer, next: MailServer) =>
+  saved.host.toLowerCase() !== next.host.toLowerCase() ||
+  saved.port !== next.port ||
+  saved.security !== next.security ||
+  saved.username !== next.username;
+
+export const MAIL_PASSWORD_AGAIN =
+  "Enter the password again: the server or user name changed.";

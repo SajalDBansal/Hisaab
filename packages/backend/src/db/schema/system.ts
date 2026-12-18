@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   date,
@@ -55,7 +56,12 @@ export const documents = pgTable(
     deletedAt: moment("deleted_at"),
     ...stamps,
   },
-  (t) => [index("documents_firm_idx").on(t.firmId, t.uploadedOn)],
+  (t) => [
+    index("documents_firm_idx").on(t.firmId, t.uploadedOn),
+    index("documents_voucher_link_idx")
+      .on(t.voucherId)
+      .where(sql`${t.voucherId} is not null`),
+  ],
 );
 
 /**

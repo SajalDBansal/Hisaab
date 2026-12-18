@@ -112,8 +112,9 @@ bundling React Native or its data layer into the public website.
 
 ## Release Notes
 
-The privacy page is provisional. The deployment operator must supply its identity
-and complete legal review before publishing it as a final privacy policy.
+The privacy policy (`/privacy`) shows [blanks] until `NEXT_PUBLIC_SUPPORT_EMAIL`,
+`NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_HOSTING_PROVIDER` and
+`NEXT_PUBLIC_PRIVACY_DATE` are set. Have it reviewed before publishing.
 Unconfigured site origins produce a `noindex` notice and blocked robots policy.
 Set the real root origin (no path or query) before enabling public search indexing.
 See [asset provenance](public/images/README.md) for screenshots and font licensing.

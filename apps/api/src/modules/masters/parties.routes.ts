@@ -54,7 +54,8 @@ export async function partyRoutes(app: FastifyInstance, options: { db: Db }) {
       preHandler: app.inFirm(),
       schema: { params: IdParams, response: { 200: PartyDetail } },
     },
-    async (req) => readParty(db, req.firm.id, req.params.id, req.firm.role),
+    async (req) =>
+      readParty(db, req.firm.id, req.params.id, req.firm.role, req.user.id),
   );
 
   typed.post(

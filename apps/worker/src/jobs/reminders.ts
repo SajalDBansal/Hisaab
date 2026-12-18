@@ -8,6 +8,7 @@ import { schema, type Db } from "@repo/backend/db/client";
 import type { RedisClient } from "@repo/backend/lib/redis";
 import { notificationsRepo } from "@repo/backend/modules/notifications/notifications.repo";
 import type { JobQueueClient, ReminderJob } from "@repo/backend/jobs/queues";
+import { firmClosingOn } from "@repo/backend/modules/account-deletion/account-deletion";
 import { queueReminderEmails } from "@repo/backend/modules/mail/mail.service";
 
 const SCAN_TTL_SECONDS = 2 * 24 * 60 * 60;
@@ -102,6 +103,9 @@ export async function runReminders(
     .from(schema.firmProfile)
     .where(eq(schema.firmProfile.firmId, job.firmId));
   if (!firm) return { skipped: "firm-removed", delivered: 0 };
+  // Its owner is deleting their account: the firm is locked, so nobody is written to.
+  if (await firmClosingOn(ctx.db, job.firmId))
+    return { skipped: "firm-closing", delivered: 0 };
   // A delayed retry must not prepare yesterday's balances or notifications.
   if (job.asOf && job.asOf !== asOf)
     return { skipped: "expired-scan", delivered: 0 };

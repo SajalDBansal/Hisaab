@@ -43,6 +43,10 @@ export async function documentRoutes(
       ),
     },
   });
+  const readerOf = (req: FastifyRequest) => ({
+    role: req.firm.role,
+    userId: req.user.id,
+  });
   const typed = app.withTypeProvider<ZodTypeProvider>();
   const write = app.inFirm([
     "sales",
@@ -62,7 +66,7 @@ export async function documentRoutes(
       },
     },
     async (req) =>
-      documentsService.list(db, req.firm.id, req.firm.role, {
+      documentsService.list(db, req.firm.id, readerOf(req), {
         kinds: req.query.kind ? [req.query.kind] : undefined,
       }),
   );
@@ -78,7 +82,7 @@ export async function documentRoutes(
       },
     },
     async (req) =>
-      documentsService.list(db, req.firm.id, req.firm.role, req.body),
+      documentsService.list(db, req.firm.id, readerOf(req), req.body),
   );
 
   /** The documents screen, a page at a time (filters in the body, page in the query). */
@@ -95,7 +99,7 @@ export async function documentRoutes(
     },
     async (req) => ({
       ...pageRows(
-        await documentsService.list(db, req.firm.id, req.firm.role, req.body),
+        await documentsService.list(db, req.firm.id, readerOf(req), req.body),
         req.query,
       ),
       summary: null,
@@ -108,7 +112,7 @@ export async function documentRoutes(
       preHandler: app.inFirm(),
       schema: { response: { 200: z.array(z.string()) } },
     },
-    async (req) => documentsRepo.folders(db, req.firm.id, req.firm.role),
+    async (req) => documentsRepo.folders(db, req.firm.id, readerOf(req)),
   );
 
   typed.post(
@@ -123,7 +127,7 @@ export async function documentRoutes(
         storage,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
         { limits },
       ),
   );
@@ -141,7 +145,7 @@ export async function documentRoutes(
         storage,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
         { limits },
       );
     },
@@ -162,7 +166,7 @@ export async function documentRoutes(
         db,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
         req.body,
       ),
   );
@@ -183,7 +187,7 @@ export async function documentRoutes(
             storage,
             req.firm.id,
             req.body,
-            req.firm.role,
+            readerOf(req),
             uploadOptions(req),
           ),
         ),
@@ -205,7 +209,7 @@ export async function documentRoutes(
             storage,
             req.firm.id,
             req.body,
-            req.firm.role,
+            readerOf(req),
             uploadOptions(req),
           ),
         ),
@@ -224,7 +228,7 @@ export async function documentRoutes(
         storage,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
       );
     },
   );
@@ -242,7 +246,7 @@ export async function documentRoutes(
         storage,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
         true,
       );
     },
@@ -263,7 +267,7 @@ export async function documentRoutes(
         storage,
         req.firm.id,
         req.params.id,
-        req.firm.role,
+        readerOf(req),
       );
       return { ok: true as const };
     },

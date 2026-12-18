@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { metricAlerts, metricsText, recordRequest } from "../lib/metrics";
+import { metricAlerts, recordRequest } from "../lib/metrics";
 import {
   logErrorReporter,
   type ErrorReporter,
@@ -89,8 +89,4 @@ export function registerObservability(
       "Request completed",
     );
   });
-
-  app.get("/metrics", async (_req, reply) =>
-    reply.type("text/plain; version=0.0.4").send(metricsText()),
-  );
 }
