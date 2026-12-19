@@ -26,6 +26,8 @@ export function PrivacyBoundary({ children }: { children: ReactNode }) {
         visible={covered}
         animationType="none"
         presentationStyle="fullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => {}}
       >
         {concealed ? (
