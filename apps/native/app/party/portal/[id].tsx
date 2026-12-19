@@ -30,7 +30,7 @@ import {
   usePortalLink,
   usePortalOn,
   useRevokePortalLink,
-} from "@/data/portalServices";
+} from "@/data/portalHooks";
 import { useData } from "@/data/DataProvider";
 import { space } from "@/theme";
 

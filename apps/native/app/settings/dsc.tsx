@@ -24,7 +24,7 @@ import {
   useRemoveDsc,
   useSetDscActive,
   useUploadDsc,
-} from "@/data/dscServices";
+} from "@/data/dscHooks";
 import { space } from "@/theme";
 
 const day = (iso: string) => formatDate(iso.slice(0, 10) as never);

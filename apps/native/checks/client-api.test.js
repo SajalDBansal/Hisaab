@@ -231,7 +231,9 @@ test(
         creditLimit: 0,
         openingBalance: 0,
       };
-      const supplier = (await write("/v1/parties", partyInput)).data;
+      const supplier = (
+        await write("/v1/parties", { ...partyInput, gstin: "09BBBBB1111B1ZL" })
+      ).data;
       const customer = (
         await write("/v1/parties", {
           ...partyInput,

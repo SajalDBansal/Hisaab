@@ -22,7 +22,7 @@ import {
   useRemoveMailbox,
   useSaveMailbox,
   useTestMail,
-} from "@/data/mailServices";
+} from "@/data/mailHooks";
 import { space } from "@/theme";
 
 /**

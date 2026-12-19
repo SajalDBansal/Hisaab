@@ -35,7 +35,7 @@ import {
 } from "@/data/queries";
 import { useSendReminder } from "@/data/share";
 import { useData } from "@/data/DataProvider";
-import { useMailbox } from "@/data/mailServices";
+import { useMailbox } from "@/data/mailHooks";
 import { MessageLog } from "@/forms/MessageLog";
 import { space } from "@/theme";
 

@@ -43,7 +43,7 @@ import { confirmAction } from "@/data/confirm";
 import { callPhone, openWhatsApp, useSendReminder } from "@/data/share";
 import { colors, radius, space } from "@/theme";
 import { useGstMode } from "@/data/gstMode";
-import { usePortalOn } from "@/data/portalServices";
+import { usePortalOn } from "@/data/portalHooks";
 import { useData } from "@/data/DataProvider";
 import { useVoucherPages } from "@/data/pagedQueries";
 import type { ServicePages } from "@/data/scopedHooks";

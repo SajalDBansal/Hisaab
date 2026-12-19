@@ -15,7 +15,7 @@ import {
   showError,
   showToast,
 } from "@/components";
-import { useMailbox, useSendMail } from "@/data/mailServices";
+import { useMailbox, useSendMail } from "@/data/mailHooks";
 import { useParty, useVoucher } from "@/data/queries";
 import { space } from "@/theme";
 

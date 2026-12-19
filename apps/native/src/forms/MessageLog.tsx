@@ -2,7 +2,7 @@ import { View } from "react-native";
 import type { MessageLogRow } from "@repo/contracts";
 import { MAIL_ERROR_TEXT, type MailErrorCategory } from "@repo/core";
 import { Badge, EmptyState, ListRow, QueryView, Txt } from "@/components";
-import { useMessages } from "@/data/mailServices";
+import { useMessages } from "@/data/mailHooks";
 
 const STATUS: Record<
   MessageLogRow["status"],
