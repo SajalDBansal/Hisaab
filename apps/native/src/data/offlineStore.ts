@@ -3,10 +3,15 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { attachmentLock } from "./attachmentRecovery";
 import type { OfflineStore } from "./offlineStore.types";
+import { storedFile } from "./storedFile";
 
 const encoder = new TextEncoder();
+/** A plain loop: Uint8Array.from with a callback takes seconds for a large cache on a phone. */
 function decodeBase64(value: string) {
-  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+  const text = atob(value);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
 }
 async function encryptionKey() {
   return attachmentLock("offline-encryption-key", async () => {
@@ -53,9 +58,8 @@ export async function openLocal(key: string, value: string) {
 export const offlineStore: OfflineStore = {
   async get(key) {
     const { published, next } = await files(key);
-    const source = published.exists ? published : next;
-    if (!source.exists) return null;
-    return openLocal(key, await source.text());
+    const source = storedFile(published, next);
+    return source && openLocal(key, await source.text());
   },
   async set(key, value) {
     const { directory, published, next } = await files(key);
@@ -67,7 +71,7 @@ export const offlineStore: OfflineStore = {
     directory.create({ intermediates: true, idempotent: true });
     const temporary = new File(directory, next.name);
     if (!published.exists && next.exists) await next.move(published);
-    temporary.write(await sealed.combined("base64"));
+    await temporary.write(await sealed.combined("base64"));
     await temporary.move(published, { overwrite: true });
   },
   async remove(key) {

@@ -9,7 +9,7 @@ export async function saveBackupFile(fileName: string, text: string) {
   const file = new File(Paths.cache, fileName);
   if (file.exists) file.delete();
   file.create();
-  file.write(text);
+  await file.write(text);
   if (!(await Sharing.isAvailableAsync()))
     throw new Error("Sharing isn't available on this phone.");
   await Sharing.shareAsync(file.uri, {

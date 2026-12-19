@@ -14,6 +14,7 @@ import {
   type AttachmentScope,
   type AttachmentStorage,
 } from "./attachmentRecovery";
+import { storedFile } from "./storedFile";
 
 async function scopeDirectory(scope: AttachmentScope) {
   const hash = await Crypto.digestStringAsync(
@@ -33,8 +34,8 @@ async function read(scope: AttachmentScope, id: string) {
   const published = new File(directory, "record.json");
   const next = new File(directory, "record.next");
   // Expo replaces files by removing the old destination; keep the next record recoverable.
-  const manifest = published.exists ? published : next;
-  if (!manifest.exists) return null;
+  const manifest = storedFile(published, next);
+  if (!manifest) return null;
   const record = await decodeAttachmentRecord(
     JSON.parse(await manifest.text()),
   );
@@ -65,8 +66,8 @@ export const attachmentStorage: AttachmentStorage = {
           continue;
         const published = new File(entry, "record.json");
         const next = new File(entry, "record.next");
-        const manifest = published.exists ? published : next;
-        if (!manifest.exists) continue;
+        const manifest = storedFile(published, next);
+        if (!manifest) continue;
         // Unattributable/corrupt directories are retained, never swept while listing.
         let value: unknown;
         try {
@@ -135,7 +136,7 @@ export const attachmentStorage: AttachmentStorage = {
     const published = new File(directory, "record.json");
     if (!published.exists && temporary.exists) await temporary.move(published);
     const next = new File(directory, "record.next");
-    next.write(
+    await next.write(
       JSON.stringify(
         await encodeAttachmentRecord(AttachmentRecord.parse(record)),
       ),
