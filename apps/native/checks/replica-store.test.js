@@ -16,10 +16,10 @@ function bunConnection(db) {
     async getAllAsync(source, ...params) {
       return db.query(source).all(...params);
     },
-    async withExclusiveTransactionAsync(task) {
-      db.exec("BEGIN EXCLUSIVE");
+    async withTransactionAsync(task) {
+      db.exec("BEGIN");
       try {
-        await task(conn);
+        await task();
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
@@ -225,6 +225,28 @@ test("a failed write leaves the saved books and cursor as they were", async () =
   assert.equal((await store.read("u:f")).meta, null);
 });
 
+test("saves, reads and sign-out's wipe started together run one after another", async () => {
+  const store = sqlReplicaStore(async () =>
+    bunConnection(new Database(":memory:")),
+  );
+  const batch = (id) => ({
+    meta: { id },
+    upserts: ["1", "2"].map((n) => ({ kind: "party", id: id + n, json: "{}" })),
+    removes: [],
+  });
+  // Two transactions at once on one connection would throw, or mix their rows.
+  const [, , between, , after] = await Promise.all([
+    store.write("u:f", batch("a")),
+    store.write("u:f", batch("b")),
+    store.read("u:f"),
+    store.clear(),
+    store.read("u:f"),
+  ]);
+  assert.equal(between.rows.length, 4);
+  assert.deepEqual(between.meta, { id: "b" });
+  assert.deepEqual(after, { meta: null, rows: [] });
+});
+
 test("offline, reads come from the phone's books and every save is refused", async () => {
   const { localServices } = await import("../src/replica/localServices.ts");
   const server = fakeServer();
@@ -267,9 +289,8 @@ test("offline, reads come from the phone's books and every save is refused", asy
 });
 
 test("online, book screens read the phone; saves wait for the gate and the phone catches up before they return", async () => {
-  const { phoneFirstServices } = await import(
-    "../src/replica/localServices.ts"
-  );
+  const { phoneFirstServices } =
+    await import("../src/replica/localServices.ts");
   const server = fakeServer();
   const phone = createReplica({
     firmId: "f",

@@ -147,12 +147,53 @@ the server, and readable offline without pressing "Download books".
 | A party added on the server while the phone is offline | on screen 0.2 s after reconnecting, no reload |
 | Found and fixed | the item's stock movements said "You're offline" while online: the read-only guard took `movementPage` for a write (it starts with "move"). Names now match whole verbs. |
 
+- Android emulator (Android 17, production bundle in Expo Go), 3,106 entries,
+  every screen online and then in airplane mode (2026-12-19):
+
+| Check | Result |
+| --- | --- |
+| Screens opened | 127 online, 127 offline, no crashes; 34 forms held offline |
+| Processor use with the app open and idle | 111% before the fixes below, 3% after |
+| Time until a screen is completely still: Parties / Items / Day book | 6.1 / 4.6 / 5.1 s before, 2.7 / 1.5 / 1.5 s after |
+| Same for Sales / Reports / Final accounts | 5.5 / 5.4 / 12.3 s before, 2.7 / 2.4 / 3.6 s after |
+| A party added on the server while the phone is offline | on screen with the green icon 6.6 s after airplane mode goes off, most of it the phone rejoining Wi-Fi |
+| Sales staff | same icon and held forms; offline shows the screens they had opened |
+| PIN set to "Every time" | asked after being away 0.2, 1.5 and 3 s |
+| Sharing an invoice PDF, and a report as PDF, Excel and CSV | share sheet opens with the named file; the PDFs show their content |
+
+Found on Android and fixed:
+
+| Problem | Cause |
+| --- | --- |
+| The installed app never saved the books (only screens already opened worked offline), and signing out didn't wipe them | `expo-sqlite`'s exclusive transactions open a second connection without the SQLCipher key, so every save failed. Saves now run one at a time on the keyed connection. Expo Go doesn't encrypt, so it never showed there. |
+| Books unreadable on a new phone set up from a backup | the file can be in the backup, its key never is. Without a key the old file is deleted and the books download again. |
+| Offline files saved empty, and the app then refused to open | `expo-file-system` writes became asynchronous; the calls weren't awaited. A lint rule now refuses that. |
+| Phone busy all the time, screens slow | Every network report from Android (one every few seconds) counted as a reconnect, and open screens recalculated with nothing changed |
+| "Offline" every few seconds on a working network | Android's own internet check was trusted over our server's answers |
+| Blank white app after switching apps quickly | Android could leave the privacy cover's window open |
+| PIN skipped when the app flickered away while returning | the time away was forgotten |
+| Stock summary showed a share of millions of percent | some stock was oversold, so the total value was negative |
+
 ## Before release
 
 The phone app needs a new native build (EAS), because `expo-sqlite` with
 SQLCipher is native code. Expo Go has no SQLCipher. There the key setting is
-ignored, so the file is not encrypted; use a development build to test
-encryption.
+ignored, so the file is not encrypted: **test changes to the phone's database in
+a native build**, not only in Expo Go.
+
+A local Android release build (x86_64, code shrinking on) was installed on the
+emulator on 2026-12-19:
+
+| Check | Result |
+| --- | --- |
+| Books file | encrypted (random header); 7.2 MB for 3,106 entries |
+| App closed, phone in airplane mode, app opened | window in 2.5 s, the books on screen within 6.8 s (about 2 s of that is the measuring tool) |
+| Day book, stock, final accounts after that | shown from the phone |
+| The key removed, the old file left in place | the file is replaced, the books download again |
+| Sharing an invoice PDF | works |
+
+On Windows the native build needs a short folder: the object file paths go over
+260 characters. Not tested: iPhone, a real phone, the store (arm64) build.
 
 ## Limits
 
