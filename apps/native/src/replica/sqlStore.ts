@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS replica_meta (
   json TEXT NOT NULL
 );`;
 
+/** Well under SQLite's limit on values per statement. */
+const ROWS_PER_CALL = 100;
+
 /**
  * The books on the phone in SQLite: one row per party, item and voucher, so a
  * sync writes only what changed. Each sync is one transaction: the rows and the
@@ -69,14 +72,14 @@ export function sqlReplicaStore(
               "DELETE FROM replica_rows WHERE owner = ?",
               owner,
             );
-          for (const row of batch.upserts)
+          // One call per row took 5 s for 3,000 entries and held up the app.
+          for (let i = 0; i < batch.upserts.length; i += ROWS_PER_CALL) {
+            const rows = batch.upserts.slice(i, i + ROWS_PER_CALL);
             await conn.runAsync(
-              "INSERT OR REPLACE INTO replica_rows (owner, kind, id, json) VALUES (?, ?, ?, ?)",
-              owner,
-              row.kind,
-              row.id,
-              row.json,
+              `INSERT OR REPLACE INTO replica_rows (owner, kind, id, json) VALUES ${rows.map(() => "(?, ?, ?, ?)").join(", ")}`,
+              ...rows.flatMap((row) => [owner, row.kind, row.id, row.json]),
             );
+          }
           for (const row of batch.removes)
             await conn.runAsync(
               "DELETE FROM replica_rows WHERE owner = ? AND kind = ? AND id = ?",

@@ -195,6 +195,35 @@ test("the phone keeps the books in SQLite and syncs only what changed", async ()
   );
 });
 
+test("a restart keeps the books; a restored server makes them download again", async () => {
+  const file = new Database(":memory:");
+  const store = sqlReplicaStore(async () => bunConnection(file));
+  const server = fakeServer();
+  for (let i = 0; i < 250; i++) server.change(`q${i}`, party(`q${i}`, `Q${i}`));
+  let epoch = "one";
+  const start = async () => {
+    const asked = [];
+    const phone = createReplica({
+      firmId: "f",
+      storeKey: "u:f",
+      store,
+      get: (path) => (asked.push(path), server.get(path)),
+      epoch: () => epoch,
+    });
+    // A sync can be asked for before the saved copy is read.
+    await Promise.all([phone.open(), phone.sync()]);
+    assert.equal(phone.books().parties.length, server.parties.size);
+    return asked.some((path) => path.startsWith("/v1/replica/rows"));
+  };
+  assert.equal(await start(), true);
+  assert.equal(await start(), false);
+  // Same cursor, other books: only the recovery point tells them apart.
+  server.parties.delete("p1");
+  epoch = "two";
+  assert.equal(await start(), true);
+  assert.equal(await start(), false);
+});
+
 test("a failed write leaves the saved books and cursor as they were", async () => {
   const file = new Database(":memory:");
   const store = sqlReplicaStore(async () => bunConnection(file));

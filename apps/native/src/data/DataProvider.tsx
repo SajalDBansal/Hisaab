@@ -56,7 +56,6 @@ import { useReplica } from "@/replica/useReplica";
 import { phoneFirstServices, type SaveGate } from "@/replica/localServices";
 import { OfflineWriteError } from "./offlineOperation";
 import { OnlineContext } from "./useOnline";
-import { replicaStore } from "@/replica/replicaStore";
 
 interface DataState {
   userId: string;
@@ -140,8 +139,8 @@ function UserData({
   useEffect(
     () =>
       serverRecovery.subscribe(() => {
-        // Restored server books: the phone downloads them again.
-        void replicaStore.clear().catch(() => undefined);
+        // Also runs when the app starts and first learns the recovery point. The
+        // saved books know theirs, and download again only if it differs.
         cache.removeQueries({ queryKey: ["books", userId] });
         void cache.invalidateQueries({ queryKey: ["firm-selection", userId] });
       }),

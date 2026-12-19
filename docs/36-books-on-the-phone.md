@@ -41,7 +41,8 @@ the server, and readable offline without pressing "Download books".
 | Header icon | Always shown, at the right of every header: green cloud online, grey crossed cloud offline, a spinner while the books update. Tap it for Offline books. Same for every role. |
 | Writing offline | Buttons that add or change entries (`write` on `Button` / `IconButton`, and the "+" tab) look disabled with a lock. A tap shows "You're offline. Connect to add or change entries." and does nothing. A form opened offline (`isFormRoute`) shows that notice instead of the form; a form already open when the connection drops stays, and its save is refused. |
 | Back online | The phone's network state, or the next answer (a probe every 5 s), ends offline mode. The phone syncs its books, then every open screen refetches. A form held offline opens by itself. Saves wait for the sync. |
-| Sign-out, or a server restore | The copy is wiped. |
+| Sign-out | The copy is wiped. |
+| A server restore | The next sync sees another recovery point and downloads the books again. |
 
 ## Consistency
 
@@ -167,6 +168,9 @@ Found on Android and fixed:
 | --- | --- |
 | The installed app never saved the books (only screens already opened worked offline), and signing out didn't wipe them | `expo-sqlite`'s exclusive transactions open a second connection without the SQLCipher key, so every save failed. Saves now run one at a time on the keyed connection. Expo Go doesn't encrypt, so it never showed there. |
 | Books, documents and statements failing on a new phone set up from a backup | the encrypted files can be in the backup, their keys never are. When a new key is made the old files are deleted and the books download again. |
+| All saved books deleted at every start, and downloaded again (web too) | learning the server's recovery point for the first time after a start counted as "the server was restored". The copy now stores its recovery point (`ReplicaMeta.epoch`) and downloads again only when it differs. |
+| A sync asked for while the saved copy was still being read downloaded everything | a sync now waits for the read |
+| The first save of the books held up the app for 4.9 s | rows are saved 100 per call: 0.8 s |
 | Offline files saved empty, and the app then refused to open | `expo-file-system` writes became asynchronous; the calls weren't awaited. A lint rule now refuses that. |
 | Phone busy all the time, screens slow | Every network report from Android (one every few seconds) counted as a reconnect, and open screens recalculated with nothing changed |
 | "Offline" every few seconds on a working network | Android's own internet check was trusted over our server's answers |
@@ -186,6 +190,7 @@ emulator on 2026-12-19:
 
 | Check | Result |
 | --- | --- |
+| Started again 3 times online, 3 times in airplane mode | 3,145 entries read from the phone in 0.2 s each time, no new download |
 | Books file | encrypted (random header); 7.2 MB for 3,106 entries |
 | App closed, phone in airplane mode, app opened | window in 2.5 s, the books on screen within 6.8 s (about 2 s of that is the measuring tool) |
 | Day book, stock, final accounts after that | shown from the phone |
