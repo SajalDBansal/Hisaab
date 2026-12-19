@@ -394,7 +394,7 @@ The items below are the original list; all are now settled above.
 | Connection detection | Done: `expo-network` (browser events on web) plus the request probe. Back online, the books sync and every open screen refetches. |
 | Header icon, greyed writes, held forms | Done: [doc 36](36-books-on-the-phone.md) flow table. 161 buttons and the "+" tab marked. |
 | Phone-sized run, every screen, both modes | Done with 3,106 entries: results in doc 36. One bug found and fixed (stock movements refused online). |
-| Android run, every screen, both modes | Done on an emulator: in Expo Go and as an installed release build. Eleven problems found and fixed, results in doc 36. iPhone not tested. |
+| Android run, every screen, both modes | Done on an emulator: in Expo Go and as an installed release build. Twelve problems found and fixed, results in doc 36. iPhone not tested. |
 
 ## 7. Step-by-Step Plan
 

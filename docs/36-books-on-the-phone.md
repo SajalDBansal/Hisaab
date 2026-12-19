@@ -171,6 +171,7 @@ Found on Android and fixed:
 | All saved books deleted at every start, and downloaded again (web too) | learning the server's recovery point for the first time after a start counted as "the server was restored". The copy now stores its recovery point (`ReplicaMeta.epoch`) and downloads again only when it differs. |
 | A sync asked for while the saved copy was still being read downloaded everything | a sync now waits for the read |
 | The first save of the books held up the app for 4.9 s | rows are saved 100 per call: 0.8 s |
+| Forms and lists froze while 3,000 entries were sorted | on Android every `localeCompare` builds a new language collator. `src/localeCompare.ts` reuses one, with the same order: New estimate went from 16 s to about 5 s in a debuggable build. |
 | Offline files saved empty, and the app then refused to open | `expo-file-system` writes became asynchronous; the calls weren't awaited. A lint rule now refuses that. |
 | Phone busy all the time, screens slow | Every network report from Android (one every few seconds) counted as a reconnect, and open screens recalculated with nothing changed |
 | "Offline" every few seconds on a working network | Android's own internet check was trusted over our server's answers |
@@ -193,6 +194,7 @@ emulator on 2026-12-19:
 | Started again 3 times online, 3 times in airplane mode | 3,145 entries read from the phone in 0.2 s each time, no new download |
 | Books file | encrypted (random header); 7.2 MB for 3,106 entries |
 | App closed, phone in airplane mode, app opened | window in 2.5 s, the books on screen within 6.8 s (about 2 s of that is the measuring tool) |
+| Every screen, online and in airplane mode | 127 each way, no crashes. The 26 that looked stuck were opened again after the sorting fix, without the debug flag: all open, every form held offline, 2.2 to 4.6 s each including about 2 s for the measuring tool |
 | Day book, stock, final accounts after that | shown from the phone |
 | The keys removed, the old files left in place | files replaced, the books download again, documents and statements open |
 | Sharing an invoice PDF | works |
