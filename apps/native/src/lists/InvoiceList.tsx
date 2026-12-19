@@ -76,6 +76,7 @@ export function InvoiceList({ kind }: { kind: "sale" | "purchase" }) {
           subtitle={isSale ? "Tax invoices" : "Purchase bills"}
           right={
             <Button
+              write
               label={isSale ? "New invoice" : "New bill"}
               size="sm"
               icon="plus"

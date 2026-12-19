@@ -205,6 +205,7 @@ function Form({ ledgers }: { ledgers: LedgerWithBalance[] }) {
             </Txt>
           </View>
           <Button
+            write
             label={approval.waits ? "Send for approval" : "Save contra"}
             variant="primary"
             onPress={save}

@@ -55,8 +55,11 @@ export default function StockReportScreen() {
                 >
                   <Txt variant="heading">{g.group}</Txt>
                   <Txt variant="small" tone="body" num>
-                    {formatINR(g.value, { decimals: false })} ·{" "}
-                    {Math.round((g.value / Math.max(1, s.totalValue)) * 100)}%
+                    {formatINR(g.value, { decimals: false })}
+                    {/* Oversold stock is worth less than nothing: no share of it makes sense. */}
+                    {s.totalValue > 0 && s.groups.every((x) => x.value >= 0)
+                      ? ` · ${Math.round((g.value / s.totalValue) * 100)}%`
+                      : ""}
                   </Txt>
                 </View>
                 {g.items.map((it, i) => (

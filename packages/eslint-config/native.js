@@ -44,6 +44,20 @@ export const nativeConfig = [
     },
   },
   {
+    files: ["src/**", "app/**"],
+    rules: {
+      // expo-file-system writes are asynchronous: unawaited, the file is shared or moved while empty.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.property.name=/^(write|copy|move)$/]",
+          message: "Await this file operation (or use its Sync version).",
+        },
+      ],
+    },
+  },
+  {
     files: ["metro.config.js"],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },

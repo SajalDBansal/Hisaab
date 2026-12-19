@@ -34,12 +34,14 @@ export default function Settlements() {
           {access.write ? (
             <>
               <Button
+                write
                 label="New settlement"
                 icon="plus"
                 variant="primary"
                 onPress={() => router.push("/settlements/new")}
               />
               <Button
+                write
                 label="Loan interest"
                 icon="percent"
                 onPress={() =>

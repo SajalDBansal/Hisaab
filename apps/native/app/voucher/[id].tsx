@@ -130,6 +130,7 @@ export default function VoucherScreen() {
               </Txt>
             </View>
             <Button
+              write
               label="Record payment"
               variant="primary"
               onPress={() =>
@@ -310,6 +311,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
         <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
           {isOrder && canEdit && !v.convertedToId ? (
             <Button
+              write
               label="Edit"
               size="sm"
               icon="edit-2"
@@ -324,6 +326,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
             <>
               {canEdit ? (
                 <Button
+                  write
                   label="Edit"
                   size="sm"
                   icon="edit-2"
@@ -336,6 +339,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
               ) : null}
               {canReturn ? (
                 <Button
+                  write
                   label="Return"
                   size="sm"
                   icon={
@@ -367,6 +371,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           !v.jobWork &&
           !v.inventoryAdjustment ? (
             <Button
+              write
               label="Repeat"
               size="sm"
               icon="repeat"
@@ -377,6 +382,7 @@ function VoucherBody({ d }: { d: VoucherDetail }) {
           ) : null}
           {canCancel ? (
             <Button
+              write
               label="Cancel"
               size="sm"
               icon="x-circle"

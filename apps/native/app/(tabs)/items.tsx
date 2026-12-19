@@ -64,6 +64,7 @@ export default function ItemsScreen() {
           title="Items"
           right={
             <Button
+              write
               label="Add item"
               size="sm"
               icon="plus"

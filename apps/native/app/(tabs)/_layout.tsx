@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Txt, type IconName } from "@/components";
+import { offlineWriteBlocked, useOnline } from "@/data/useOnline";
 
 import { colors, radius } from "@/theme";
 
@@ -37,6 +38,7 @@ const tabHref = (name: string) => (name === "index" ? "/" : `/${name}`) as "/";
 
 function TabBar({ state }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  const online = useOnline();
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}
@@ -53,10 +55,13 @@ function TabBar({ state }: TabBarProps) {
               key={route.key}
               accessibilityRole="button"
               accessibilityLabel="Create"
-              onPress={() => router.push("/create-sheet")}
+              accessibilityHint={online ? undefined : "Needs a connection"}
+              onPress={() => {
+                if (!offlineWriteBlocked(online)) router.push("/create-sheet");
+              }}
               style={styles.tab}
             >
-              <View style={styles.plus}>
+              <View style={[styles.plus, !online && styles.plusOff]}>
                 <Icon name="plus" size={24} color={colors.onPrimary} />
               </View>
             </Pressable>
@@ -114,4 +119,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  plusOff: { backgroundColor: colors.mute },
 });

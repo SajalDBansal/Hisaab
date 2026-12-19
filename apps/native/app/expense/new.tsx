@@ -192,6 +192,7 @@ export default function NewExpenseScreen() {
             </Txt>
           </View>
           <Button
+            write
             label={approval.waits ? "Send for approval" : "Save expense"}
             variant="primary"
             onPress={save}

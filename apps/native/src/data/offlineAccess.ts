@@ -39,8 +39,11 @@ export function createOfflineAccess(store: OfflineStore, now = Date.now) {
     restoreGrant,
     async save(userId: string, rows: z.infer<typeof FirmListRow>[]) {
       return store.lock(key(userId), async () => {
-        const previous = await store.get(key(userId));
-        const old = previous ? Grant.parse(JSON.parse(previous)).rows : [];
+        // The server just answered: an unreadable old copy is replaced, never a reason to block.
+        const old = await store
+          .get(key(userId))
+          .then((saved) => (saved ? Grant.parse(JSON.parse(saved)).rows : []))
+          .catch(() => []);
         for (const firm of old)
           if (
             !rows.some((row) => row.id === firm.id && row.role === firm.role)

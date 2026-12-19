@@ -248,6 +248,7 @@ function FieldEditor({
       {problem ? <Txt tone="give">{problem}</Txt> : null}
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <Button
+          write
           label="Save field"
           icon="check"
           variant="primary"

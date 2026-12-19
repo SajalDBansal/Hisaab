@@ -310,6 +310,7 @@ function FirmBackup({
             }}
           />
           <Button
+            write
             label="Create recovered firm"
             icon="plus"
             variant="primary"

@@ -1726,6 +1726,7 @@ export function InvoiceForm({
               value={formatINR(splitTotals[1].grandTotal)}
             />
             <Button
+              write
               label="Create both invoices"
               variant="primary"
               onPress={() => void save(true)}

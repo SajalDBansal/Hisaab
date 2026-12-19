@@ -42,7 +42,7 @@ export async function saveImportFile(fileName: string, text: string) {
   const file = new File(Paths.cache, `${randomUUID()}-${fileName}`);
   try {
     file.create();
-    file.write(text);
+    await file.write(text);
     await Sharing.shareAsync(file.uri, {
       mimeType: "text/csv",
       UTI: "public.comma-separated-values-text",

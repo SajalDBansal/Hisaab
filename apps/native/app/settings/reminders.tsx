@@ -35,7 +35,7 @@ import {
 } from "@/data/queries";
 import { useSendReminder } from "@/data/share";
 import { useData } from "@/data/DataProvider";
-import { useMailbox } from "@/data/mailServices";
+import { useMailbox } from "@/data/mailHooks";
 import { MessageLog } from "@/forms/MessageLog";
 import { space } from "@/theme";
 
@@ -205,6 +205,7 @@ function Rules({ saved }: { saved: ReminderSettings }) {
             Unsaved changes
           </Txt>
           <Button
+            write
             label="Save rules"
             variant="primary"
             loading={update.isPending}
@@ -280,6 +281,7 @@ function DueToday() {
                   right={
                     canSend ? (
                       <Button
+                        write
                         label="Send"
                         icon="message-circle"
                         size="sm"

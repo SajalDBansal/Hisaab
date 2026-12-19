@@ -113,6 +113,7 @@ export function ReportPreferencesControls({
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         <Button
+          write
           label={updating ? "Update saved filter" : "Save filter"}
           icon="save"
           loading={prefs.save.isPending}
@@ -127,6 +128,7 @@ export function ReportPreferencesControls({
         />
         {existing ? (
           <Button
+            write
             label="Delete saved filter"
             icon="trash-2"
             disabled={busy || !prefs.allowed}

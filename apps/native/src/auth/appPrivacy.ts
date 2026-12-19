@@ -19,6 +19,8 @@ export function createAppPrivacy(deps: PrivacyDependencies) {
 
   async function change(state: string) {
     if (disposed) return;
+    // Android can report "active" twice: the first report is still deciding, let it finish.
+    if (state === "active" && active) return;
     active = state === "active";
     const event = ++generation;
     if (!active) {
@@ -28,7 +30,6 @@ export function createAppPrivacy(deps: PrivacyDependencies) {
     }
     if (leftAt === null) return;
     const away = deps.now() - leftAt;
-    leftAt = null;
     const identity = deps.identity();
     const current = () => !disposed && active && generation === event;
     try {
@@ -42,7 +43,11 @@ export function createAppPrivacy(deps: PrivacyDependencies) {
       if (current() && deps.identity() === identity && deps.canRefresh())
         deps.fail();
     } finally {
-      if (current()) deps.conceal(false);
+      // Left again before this was decided: the time away keeps counting.
+      if (current()) {
+        leftAt = null;
+        deps.conceal(false);
+      }
     }
     if (current() && deps.canRefresh()) await deps.refresh();
   }

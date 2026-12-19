@@ -165,6 +165,7 @@ function SalespersonEditor({
       />
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"

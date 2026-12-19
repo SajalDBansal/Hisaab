@@ -149,6 +149,7 @@ function Section({
           </View>
           {!u.builtIn && u.itemCount === 0 ? (
             <IconButton
+              write
               icon="trash-2"
               label={`Delete ${u.name}`}
               onPress={() => onDelete(u)}

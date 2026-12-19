@@ -29,6 +29,7 @@ export default function Associates() {
       <AssociateGate>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Button
+            write
             label="New associate"
             icon="plus"
             variant="primary"

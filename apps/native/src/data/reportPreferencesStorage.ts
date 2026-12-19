@@ -4,6 +4,7 @@ import {
   reportPreferenceLock,
   type ReportPreferenceStorage,
 } from "./reportPreferences";
+import { storedFile } from "./storedFile";
 
 async function files(key: string) {
   const hash = await Crypto.digestStringAsync(
@@ -24,8 +25,7 @@ async function files(key: string) {
 
 async function read(key: string) {
   const { published, next } = await files(key);
-  const source = published.exists ? published : next;
-  return source.exists ? source.text() : null;
+  return storedFile(published, next)?.text() ?? null;
 }
 
 export const reportPreferencesStorage: ReportPreferenceStorage = {
@@ -38,7 +38,7 @@ export const reportPreferencesStorage: ReportPreferenceStorage = {
       // Recover an interrupted publish before replacing the staging file.
       if (!published.exists && next.exists) await next.move(published);
       const staging = new File(directory, "preferences.next");
-      staging.write(value);
+      await staging.write(value);
       await staging.move(published, { overwrite: true });
     }),
 };

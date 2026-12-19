@@ -153,6 +153,7 @@ function EmployeeForm({ original }: { original?: Employee }) {
       {field("bankAccount", "Account number (optional)", 30)}
       {field("ifsc", "IFSC (optional)", 11)}
       <Button
+        write
         label="Save"
         icon="check"
         variant="primary"

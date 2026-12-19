@@ -40,8 +40,7 @@ export const VOUCHER_TYPES: readonly VoucherType[] = [
 ];
 
 const yearMonth = (date: string) => date.slice(0, 7);
-const byName = (a: string, b: string) =>
-  a.localeCompare(b, "en", { sensitivity: "base" });
+const { compare: byName } = new Intl.Collator("en", { sensitivity: "base" });
 
 // ---- Parties ---------------------------------------------------------------
 

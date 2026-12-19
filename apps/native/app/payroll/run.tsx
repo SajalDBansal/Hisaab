@@ -244,12 +244,14 @@ function DraftRun({
       />
       <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
         <Button
+          write
           label="Save draft"
           icon="save"
           loading={save.isPending && !action.isPending}
           onPress={() => void submit(false)}
         />
         <Button
+          write
           label="Post salary"
           icon="check"
           variant="primary"
@@ -258,6 +260,7 @@ function DraftRun({
         />
         {run ? (
           <Button
+            write
             label="Discard draft"
             icon="trash-2"
             onPress={() =>
@@ -406,6 +409,7 @@ function PostedRun({ run }: { run: PayrollRun }) {
                 />
                 {live && p < l.net ? (
                   <Button
+                    write
                     label="Pay"
                     icon="send"
                     size="sm"
@@ -434,6 +438,7 @@ function PostedRun({ run }: { run: PayrollRun }) {
             min={run.date}
           />
           <Button
+            write
             label={`Pay all unpaid (${formatINR(due.reduce((s, r) => s + r.due, 0))})`}
             icon="send"
             variant="primary"
@@ -462,6 +467,7 @@ function PostedRun({ run }: { run: PayrollRun }) {
               />
               {p.status === "posted" ? (
                 <Button
+                  write
                   label="Cancel payment"
                   size="sm"
                   onPress={() => cancel(p.id)}
@@ -480,6 +486,7 @@ function PostedRun({ run }: { run: PayrollRun }) {
             maxLength={200}
           />
           <Button
+            write
             label="Cancel salary run"
             icon="x-circle"
             onPress={() => cancel("run")}

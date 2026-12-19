@@ -16,6 +16,10 @@ web-build/
 .eslintcache
 coverage/
 
+# Native projects that expo run:android / run:ios generate from app.json
+apps/native/android/
+apps/native/ios/
+
 # Expo local state and generated environment types
 .expo/
 .expo-shared/

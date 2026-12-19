@@ -160,6 +160,7 @@ function PayoutForm({
         <Txt tone="give">{parsed.error.issues[0]?.message}</Txt>
       ) : null}
       <Button
+        write
         label="Record payout"
         icon="check"
         variant="primary"

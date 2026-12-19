@@ -54,6 +54,7 @@ export default function GodownStockScreen() {
         <>
           {canMove ? (
             <Button
+              write
               label="Move stock between godowns"
               icon="repeat"
               variant="primary"

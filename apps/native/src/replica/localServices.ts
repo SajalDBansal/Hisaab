@@ -1,4 +1,4 @@
-import { can, canSeeCosts, PERMISSIONS, type Role } from "@repo/core";
+import { can, canSeeCosts, PERMISSIONS, today, type Role } from "@repo/core";
 import { demoServices, type Services } from "@/data/services";
 import { OfflineWriteError } from "@/data/offlineOperation";
 
@@ -7,8 +7,9 @@ import { OfflineWriteError } from "@/data/offlineOperation";
 // can be created or changed offline: every write is refused with the usual
 // "you need to be online" message, before it touches anything.
 
+// A whole verb only: movementPage, transfers, cancelled and settings are reads.
 const WRITE =
-  /^(create|update|cancel|remove|delete|allocate|invite|transfer|mark|set|save|add|post|close|approve|restore|reverse|import|apply|record|upload|switchTo|send|convert|fulfil|clear|reset|confirm|attach|reconcile|enable|disable|move|split|link|unlink|reopen|change)/;
+  /^(create|update|cancel|remove|delete|allocate|invite|transfer|mark|set|save|add|post|close|approve|restore|reverse|import|apply|record|upload|switchTo|send|convert|fulfil|clear|reset|confirm|attach|reconcile|enable|disable|move|split|link|unlink|reopen|change)(?=[A-Z]|$)/;
 
 function readOnly<T extends object>(service: T): T {
   return new Proxy(service, {
@@ -140,6 +141,44 @@ function gatedSaves<T extends object>(service: T, gate: SaveGate): T {
   });
 }
 
+type Read = (...args: unknown[]) => Promise<unknown>;
+
+/** Answers worth keeping at once; a fresh copy of the books starts over. */
+const REMEMBERED = 60;
+
+/**
+ * Screens ask again every half minute, on return to the app and after every
+ * save. Until the books, the date or the role's rights change the answer is the
+ * same, and a phone takes seconds to work out the totals of a busy firm.
+ */
+function rememberReads(books: () => object | null, role: Role) {
+  let from: object | null = null;
+  let day = "";
+  const answers = new Map<string, Promise<unknown>>();
+  return (name: string, read: Read): Read =>
+    (...args) => {
+      const current = books();
+      if (!current) return read(...args);
+      if (current !== from || day !== today()) {
+        answers.clear();
+        from = current;
+        day = today();
+      }
+      const rights = PERMISSIONS.filter((p) => can(role, p.key)).map(
+        (p) => p.key,
+      );
+      const key = JSON.stringify([name, args, rights]);
+      let answer = answers.get(key);
+      if (!answer) {
+        if (answers.size >= REMEMBERED) answers.clear();
+        answer = read(...args);
+        answers.set(key, answer);
+        answer.catch(() => answers.delete(key));
+      }
+      return answer;
+    };
+}
+
 /**
  * The firm's book screens read the phone (instant, the same online and
  * offline); numbering, documents, the edit log and every save go to the
@@ -149,7 +188,9 @@ export function phoneFirstServices(
   remote: Services,
   role: Role,
   gate: SaveGate,
+  books: () => object | null = () => null,
 ): Services {
+  const remember = rememberReads(books, role);
   const local = localServices(role) as unknown as Record<string, object>;
   const services: Record<string, unknown> = {};
   for (const [name, service] of Object.entries(remote)) {
@@ -162,7 +203,7 @@ export function phoneFirstServices(
     const merged: Record<string, unknown> = { ...service };
     for (const method of reads)
       if (phone && typeof phone[method] === "function")
-        merged[method] = phone[method];
+        merged[method] = remember(`${name}.${method}`, phone[method] as Read);
     services[name] = gatedSaves(merged, gate);
   }
   return services as unknown as Services;

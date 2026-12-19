@@ -12,6 +12,7 @@ function fixture({ batches = true } = {}) {
   const data = new Map();
   const calls = [];
   let writes = 0;
+  let offline = false;
   const answer = (path) => ({ path });
   const books = createOfflineBooks({
     scope,
@@ -29,6 +30,7 @@ function fixture({ batches = true } = {}) {
     assertActive: () => {},
     verifyAccess: async () => {},
     transport: async (path, input = {}) => {
+      if (offline) throw new ApiFailure(0, "NETWORK", "No connection.");
       calls.push(path);
       if (path === "/v1/reads/batch") {
         if (!batches) throw new ApiFailure(404, "NOT_FOUND", "no batches");
@@ -50,7 +52,13 @@ function fixture({ batches = true } = {}) {
   });
   const read = (path) =>
     books.transport(path, { headers: { "x-firm-id": scope.firmId } });
-  return { books, calls, read, writes: () => writes };
+  return {
+    books,
+    calls,
+    read,
+    writes: () => writes,
+    goOffline: () => (offline = true),
+  };
 }
 
 test("a download sends reads issued together as batches and writes the cache once", async () => {
@@ -104,6 +112,28 @@ test("outside a download, reads are not batched", async () => {
   const f = fixture();
   await f.read("/v1/parties/a");
   assert.deepEqual(f.calls, ["/v1/parties/a"]);
+});
+
+test("answers while browsing are saved together, and can be read before that", async () => {
+  const f = fixture();
+  const paths = ["/v1/parties/a", "/v1/parties/b", "/v1/parties/c"];
+  for (const path of paths) await f.read(path);
+  assert.equal(f.writes(), 0);
+  f.goOffline();
+  assert.deepEqual(await f.read("/v1/parties/b"), { path: "/v1/parties/b" });
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
+  assert.equal(f.writes(), 1, "one encrypted write for all three");
+  for (const path of paths) assert.deepEqual(await f.read(path), { path });
+});
+
+test("clearing the downloaded books also drops answers not saved yet", async () => {
+  const f = fixture();
+  await f.read("/v1/parties/a");
+  await f.books.clearReads();
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
+  assert.equal(f.writes(), 0);
+  f.goOffline();
+  await assert.rejects(f.read("/v1/parties/a"));
 });
 
 test("reads an older server won't batch are fetched on their own", async () => {

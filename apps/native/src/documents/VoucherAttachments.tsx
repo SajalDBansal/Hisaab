@@ -76,6 +76,7 @@ function AttachmentActions({
       <AttachmentPicker {...attachments} />
       {attachments.files.length ? (
         <Button
+          write
           label="Upload attachments"
           icon="upload"
           loading={attachments.busy}

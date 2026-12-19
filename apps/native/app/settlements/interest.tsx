@@ -280,6 +280,7 @@ function InterestForm({
         onChange={setConfirmed}
       />
       <Button
+        write
         label="Post interest journal"
         icon="check"
         variant="primary"

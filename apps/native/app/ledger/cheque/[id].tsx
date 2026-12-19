@@ -236,6 +236,7 @@ function Editor({ ledger }: { ledger: Ledger }) {
           }}
         />
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"

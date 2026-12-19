@@ -39,6 +39,7 @@ export function PayoutReversal({
         maxLength={500}
       />
       <Button
+        write
         label="Record payout reversal"
         icon="rotate-ccw"
         variant="primary"

@@ -73,6 +73,7 @@ export default function DeleteAccountScreen() {
       footer={
         <FooterBar>
           <Button
+            write
             label="Delete my account"
             variant="danger"
             block

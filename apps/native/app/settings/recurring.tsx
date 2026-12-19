@@ -139,6 +139,7 @@ function ScheduleCard({ row }: { row: RecurringSchedule }) {
           {editing ? (
             <>
               <Button
+                write
                 label="Save"
                 icon="check"
                 variant="primary"
@@ -164,6 +165,7 @@ function ScheduleCard({ row }: { row: RecurringSchedule }) {
                 }}
               />
               <Button
+                write
                 label={row.active ? "Pause" : "Resume"}
                 icon={row.active ? "pause" : "play"}
                 size="sm"
@@ -171,6 +173,7 @@ function ScheduleCard({ row }: { row: RecurringSchedule }) {
                 onPress={() => save(!row.active)}
               />
               <Button
+                write
                 label="Delete"
                 icon="trash-2"
                 variant="danger"

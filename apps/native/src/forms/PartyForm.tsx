@@ -218,6 +218,7 @@ export function PartyForm({
                   : "Other state · IGST on bills"}
           </Txt>
           <Button
+            write
             label={party ? "Save changes" : `Save ${word}`}
             variant="primary"
             onPress={submit}

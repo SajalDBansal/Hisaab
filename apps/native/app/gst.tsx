@@ -325,6 +325,7 @@ function CompositionScreen() {
                       {what}
                     </Txt>
                     <Button
+                      write
                       label="Record in books"
                       variant="primary"
                       loading={createJournal.isPending}

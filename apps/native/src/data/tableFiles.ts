@@ -39,7 +39,7 @@ export async function saveTableFile(
   const file = new File(Paths.cache, fileName);
   if (file.exists) file.delete();
   file.create();
-  file.write(data);
+  await file.write(data);
   const xlsx = fileName.endsWith(".xlsx");
   await Sharing.shareAsync(file.uri, {
     mimeType: xlsx ? XLSX : "text/csv",
