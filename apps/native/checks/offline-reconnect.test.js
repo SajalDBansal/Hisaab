@@ -8,12 +8,10 @@ mock.module("expo-network", () => ({
     return { remove: () => listeners.delete(listener) };
   },
 }));
-const { subscribeOfflineReconnect } =
+const { subscribeConnectionLost, subscribeOfflineReconnect } =
   await import("../src/data/offlineReconnect.ts");
-const report = (isConnected) =>
-  listeners.forEach((tell) =>
-    tell({ isConnected, isInternetReachable: isConnected }),
-  );
+const report = (isConnected, isInternetReachable = isConnected) =>
+  listeners.forEach((tell) => tell({ isConnected, isInternetReachable }));
 
 test("repeated 'still connected' reports are not a reconnect", () => {
   let times = 0;
@@ -28,4 +26,21 @@ test("repeated 'still connected' reports are not a reconnect", () => {
   assert.equal(times, 2);
   stop();
   assert.equal(listeners.size, 0);
+});
+
+test("a network Android hasn't checked is not 'offline', and counts as back", () => {
+  let lost = 0;
+  let back = 0;
+  const stops = [
+    subscribeConnectionLost(() => lost++),
+    subscribeOfflineReconnect(() => back++),
+  ];
+  report(false);
+  assert.deepEqual([lost, back], [1, 0]);
+  report(true, false);
+  report(true, false);
+  assert.deepEqual([lost, back], [1, 1]);
+  report(true, true);
+  assert.deepEqual([lost, back], [1, 2]);
+  stops.forEach((stop) => stop());
 });
