@@ -303,7 +303,15 @@ test("online, book screens read the phone; saves wait for the gate and the phone
     documentService: { list: async () => "from the server" },
   };
   try {
-    const services = phoneFirstServices(remote, "owner", gate);
+    const services = phoneFirstServices(remote, "owner", gate, () =>
+      phone.books(),
+    );
+    // Worked out once, until the books change.
+    assert.equal(
+      await services.partyService.list("customer"),
+      await services.partyService.list("customer"),
+    );
+    assert.deepEqual(await services.partyService.list("supplier"), []);
     const names = async () =>
       (await services.partyService.list("customer"))
         .map((r) => r.party.name)

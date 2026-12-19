@@ -485,7 +485,7 @@ function UserData({
     const server = remoteServices(transport, firmId, uploadDocumentFile);
     const remote =
       phoneReads && role
-        ? phoneFirstServices(server, role, gate.current)
+        ? phoneFirstServices(server, role, gate.current, () => replica.books())
         : server;
     const switchTo = async (id: string) => {
       // Verify access before changing the visible firm or persisting the selection.
@@ -527,7 +527,8 @@ function UserData({
         },
       },
     };
-  }, [transport, firmId, userId, cache, phoneReads, role]);
+    // replica.books reads the hook's current replica when called.
+  }, [transport, firmId, userId, cache, phoneReads, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const online = !REQUIRE_LOGIN || !connectionLost;
   return (

@@ -146,6 +146,8 @@ export type OfflineStatus = {
   quarantine?: z.infer<typeof Journal>["quarantine"];
 };
 export type OfflineBooks = ReturnType<typeof createOfflineBooks>;
+type CachedReads = Map<string, { at: number; response: unknown }>;
+const SAVE_READS_AFTER = 1_000;
 export function createOfflineBooks(deps: {
   scope: OfflineScope;
   store: OfflineStore;
@@ -173,7 +175,14 @@ export function createOfflineBooks(deps: {
   let revoked = false;
   let capturing = false;
   /** Answers received during a download, written to the cache once at the end. */
-  let captured = new Map<string, { at: number; response: unknown }>();
+  let captured: CachedReads = new Map();
+  /**
+   * Answers received while browsing, saved together a moment later: every save
+   * encrypts the whole cache again, which a phone can't do for each answer.
+   */
+  const recent: CachedReads = new Map();
+  let recentEpoch: string | undefined;
+  let saving = false;
   let batchRead: ((path: string) => Promise<unknown>) | undefined;
   let syncing: Promise<void> | undefined;
   let status: OfflineStatus = {
@@ -259,6 +268,7 @@ export function createOfflineBooks(deps: {
   }
   async function revoke() {
     revoked = true;
+    recent.clear();
     await store.lock(cacheKey, () => store.remove(cacheKey));
     notify({
       entries: [],
@@ -668,6 +678,7 @@ export function createOfflineBooks(deps: {
   }
   async function clearReads() {
     active();
+    recent.clear();
     await store.lock(cacheKey, () => store.remove(cacheKey));
     notify({ downloadedAt: undefined, cachedAt: undefined });
   }
@@ -757,11 +768,44 @@ export function createOfflineBooks(deps: {
         }
       });
   }
-  async function writeCaptured() {
-    if (!captured.size) return;
+  /** Server answers from before a restore are never mixed with later ones. */
+  function recentReads() {
+    if (recentEpoch !== currentEpoch()) recent.clear();
+    recentEpoch = currentEpoch();
+    return recent;
+  }
+  function remember(path: string, response: unknown) {
+    recentReads().set(readKey(path), {
+      at: now(),
+      response: offlineCopy(response),
+    });
+    if (saving) return;
+    saving = true;
+    setTimeout(() => {
+      saving = false;
+      let written: CachedReads = new Map();
+      void writeReads(() => (written = new Map(recentReads())))
+        .catch((error: unknown) => {
+          active();
+          notify({
+            error: `Online result received, but offline copy was not updated: ${errorText(error)}`,
+          });
+        })
+        // Signed out or another firm opened meanwhile: nothing to report here.
+        .catch(() => undefined)
+        .finally(() => {
+          for (const [key, entry] of written)
+            if (recent.get(key) === entry) recent.delete(key);
+        });
+    }, SAVE_READS_AFTER);
+  }
+  async function writeReads(take: () => CachedReads) {
     await store.lock(cacheKey, async () => {
       const value = await cached();
-      for (const [key, entry] of captured) value.reads[key] = entry;
+      // Cleared or revoked while waiting for the store.
+      const answers = take();
+      if (!answers.size) return;
+      for (const [key, entry] of answers) value.reads[key] = entry;
       const encoded = JSON.stringify(value);
       if (new TextEncoder().encode(encoded).byteLength > 25 * 1024 * 1024)
         throw new Error(
@@ -780,7 +824,7 @@ export function createOfflineBooks(deps: {
     try {
       await work();
       // One encrypted write for the whole download instead of one per answer.
-      await writeCaptured();
+      await writeReads(() => captured);
       await downloaded();
     } finally {
       capturing = false;
@@ -984,30 +1028,7 @@ export function createOfflineBooks(deps: {
           at: now(),
           response: offlineCopy(validated),
         });
-      } else if (method === "GET" && cacheable(path)) {
-        try {
-          await store.lock(cacheKey, async () => {
-            const value = await cached();
-            value.reads[readKey(path)] = {
-              at: now(),
-              response: offlineCopy(validated),
-            };
-            const encoded = JSON.stringify(value);
-            if (new TextEncoder().encode(encoded).byteLength > 25 * 1024 * 1024)
-              throw new Error(
-                "Offline read cache reached 25 MB. Clear downloaded books before refreshing it.",
-              );
-            active();
-            await store.set(cacheKey, encoded);
-          });
-        } catch (error) {
-          active();
-          notify({
-            error: `Online result received, but offline copy was not updated: ${errorText(error)}`,
-          });
-          if (capturing) throw error;
-        }
-      }
+      } else if (method === "GET" && cacheable(path)) remember(path, validated);
       return response;
     } catch (error) {
       active();
@@ -1029,7 +1050,9 @@ export function createOfflineBooks(deps: {
         method === "GET" &&
         cacheable(path)
       ) {
-        const entry = (await store.lock(cacheKey, cached)).reads[readKey(path)];
+        const entry =
+          recentReads().get(readKey(path)) ??
+          (await store.lock(cacheKey, cached)).reads[readKey(path)];
         notify({ online: false, cachedAt: entry?.at });
         if (entry) {
           active();
