@@ -13,10 +13,14 @@ function decodeBase64(value: string) {
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
   return bytes;
 }
+const folder = () => new Directory(Paths.document, "offline-books-v1");
 async function encryptionKey() {
   return attachmentLock("offline-encryption-key", async () => {
     const stored = await SecureStore.getItemAsync("hisaab.offline.key.v1");
     if (stored) return Crypto.AESEncryptionKey.import(stored, "base64");
+    // As in replicaStore: files a phone backup brought without their key can
+    // never be opened, and would fail every screen that looks at them.
+    if (folder().exists) folder().delete();
     const key = await Crypto.AESEncryptionKey.generate();
     await SecureStore.setItemAsync(
       "hisaab.offline.key.v1",
@@ -31,7 +35,7 @@ async function files(key: string) {
     Crypto.CryptoDigestAlgorithm.SHA256,
     key,
   );
-  const directory = new Directory(Paths.document, "offline-books-v1");
+  const directory = folder();
   return {
     directory,
     published: new File(directory, `${id}.sealed`),
@@ -58,6 +62,7 @@ export async function openLocal(key: string, value: string) {
 export const offlineStore: OfflineStore = {
   async get(key) {
     const { published, next } = await files(key);
+    await encryptionKey(); // a first key clears unreadable files before they are read
     const source = storedFile(published, next);
     return source && openLocal(key, await source.text());
   },

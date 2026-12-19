@@ -166,7 +166,7 @@ Found on Android and fixed:
 | Problem | Cause |
 | --- | --- |
 | The installed app never saved the books (only screens already opened worked offline), and signing out didn't wipe them | `expo-sqlite`'s exclusive transactions open a second connection without the SQLCipher key, so every save failed. Saves now run one at a time on the keyed connection. Expo Go doesn't encrypt, so it never showed there. |
-| Books unreadable on a new phone set up from a backup | the file can be in the backup, its key never is. Without a key the old file is deleted and the books download again. |
+| Books, documents and statements failing on a new phone set up from a backup | the encrypted files can be in the backup, their keys never are. When a new key is made the old files are deleted and the books download again. |
 | Offline files saved empty, and the app then refused to open | `expo-file-system` writes became asynchronous; the calls weren't awaited. A lint rule now refuses that. |
 | Phone busy all the time, screens slow | Every network report from Android (one every few seconds) counted as a reconnect, and open screens recalculated with nothing changed |
 | "Offline" every few seconds on a working network | Android's own internet check was trusted over our server's answers |
@@ -189,7 +189,7 @@ emulator on 2026-12-19:
 | Books file | encrypted (random header); 7.2 MB for 3,106 entries |
 | App closed, phone in airplane mode, app opened | window in 2.5 s, the books on screen within 6.8 s (about 2 s of that is the measuring tool) |
 | Day book, stock, final accounts after that | shown from the phone |
-| The key removed, the old file left in place | the file is replaced, the books download again |
+| The keys removed, the old files left in place | files replaced, the books download again, documents and statements open |
 | Sharing an invoice PDF | works |
 
 On Windows the native build needs a short folder: the object file paths go over
