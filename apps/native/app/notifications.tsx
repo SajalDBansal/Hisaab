@@ -76,6 +76,7 @@ export default function NotificationsScreen() {
           right={
             unread.length > 0 ? (
               <Button
+                write
                 label="Mark all read"
                 size="sm"
                 loading={markRead.isPending}

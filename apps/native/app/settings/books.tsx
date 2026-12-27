@@ -140,6 +140,7 @@ function OpeningReview({ view, base, disabled, save }: EditorProps) {
       />
       {!view.canManage ? null : view.openingApprovedAt ? (
         <Button
+          write
           label="Reopen opening balances"
           icon="unlock"
           disabled={disabled || !!view.closedThrough}
@@ -160,6 +161,7 @@ function OpeningReview({ view, base, disabled, save }: EditorProps) {
             onChange={setReviewed}
           />
           <Button
+            write
             label="Approve opening balances"
             icon="check"
             disabled={disabled || !reviewed}
@@ -226,6 +228,7 @@ function PeriodClose({ view, base, disabled, save }: EditorProps) {
             }
           />
           <Button
+            write
             label="Reopen all periods"
             icon="unlock"
             variant="danger"

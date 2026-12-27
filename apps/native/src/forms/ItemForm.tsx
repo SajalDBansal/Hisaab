@@ -291,6 +291,7 @@ export function ItemForm({
             </Txt>
           </View>
           <Button
+            write
             label={item ? "Save changes" : "Save item"}
             variant="primary"
             onPress={submit}

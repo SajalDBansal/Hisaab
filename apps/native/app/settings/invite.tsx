@@ -46,6 +46,7 @@ export default function InviteScreen() {
       footer={
         <FooterBar>
           <Button
+            write
             label="Send invite"
             variant="primary"
             onPress={send}

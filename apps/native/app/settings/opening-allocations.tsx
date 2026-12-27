@@ -104,6 +104,7 @@ function AllocationEditor({ view }: { view: OpeningAllocationView }) {
             </Txt>
             {view.canEdit ? (
               <Button
+                write
                 label="Allocate"
                 icon="edit-3"
                 onPress={() => {
@@ -129,6 +130,7 @@ function AllocationEditor({ view }: { view: OpeningAllocationView }) {
                   maxLength={500}
                 />
                 <Button
+                  write
                   label="Save allocation"
                   icon="check"
                   disabled={
@@ -144,6 +146,7 @@ function AllocationEditor({ view }: { view: OpeningAllocationView }) {
                   }
                 />
                 <Button
+                  write
                   label="Restore default book"
                   icon="rotate-ccw"
                   disabled={

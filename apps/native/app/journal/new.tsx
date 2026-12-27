@@ -143,6 +143,7 @@ export default function NewJournalScreen() {
             </Txt>
           </View>
           <Button
+            write
             label={approval.waits ? "Send for approval" : "Save journal"}
             variant="primary"
             onPress={save}
@@ -178,6 +179,7 @@ export default function NewJournalScreen() {
           <ErrorState onRetry={() => accounts.refetch()} />
         ) : null}
         <Button
+          write
           label="New ledger"
           icon="plus"
           onPress={() => router.push("/account/new")}

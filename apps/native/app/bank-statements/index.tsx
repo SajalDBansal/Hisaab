@@ -178,6 +178,7 @@ function Upload({ ledgerId }: { ledgerId: string }) {
                   />
                 ))}
                 <Button
+                  write
                   label={upload.isPending ? "Uploading..." : "Upload lines"}
                   icon="check"
                   variant="primary"

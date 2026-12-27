@@ -287,6 +287,7 @@ function ProfileForm({
             onPress={() => setPicker("account")}
           />
           <Button
+            write
             label="New payable account"
             icon="plus"
             onPress={() => router.push("/account/new")}
@@ -385,6 +386,7 @@ function ProfileForm({
         </Txt>
       ) : null}
       <Button
+        write
         label="Save associate"
         icon="check"
         variant="primary"

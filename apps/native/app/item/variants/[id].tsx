@@ -95,6 +95,7 @@ function VariantsForm({ d }: { d: ItemDetail }) {
                 : "No new combinations")}
           </Txt>
           <Button
+            write
             label="Make variants"
             variant="primary"
             disabled={!!problem || !toMake.length}

@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { colors, radius, space, touch } from "@/theme";
+import { offlineWriteBlocked, useOnline } from "@/data/useOnline";
 import { Icon, type IconName } from "./Icon";
 import { Txt } from "./Txt";
 
@@ -23,6 +24,8 @@ export interface ButtonProps {
   /** Stretch to fill the row. */
   block?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Adds or changes something: greyed with a lock offline, and a tap explains why. */
+  write?: boolean;
 }
 
 /**
@@ -39,8 +42,11 @@ export function Button({
   loading,
   block,
   style,
+  write,
 }: ButtonProps) {
-  const isDisabled = disabled || loading;
+  const online = useOnline();
+  const locked = !!write && !online;
+  const isDisabled = disabled || loading || locked;
   const textColor = isDisabled
     ? colors.mute
     : variant === "primary"
@@ -54,8 +60,12 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
-      disabled={isDisabled}
-      onPress={onPress}
+      accessibilityHint={locked ? "Needs a connection" : undefined}
+      disabled={disabled || loading}
+      onPress={() => {
+        if (write && offlineWriteBlocked(online)) return;
+        onPress?.();
+      }}
       style={({ pressed }) => [
         styles.base,
         size === "sm" ? styles.sm : styles.md,
@@ -74,8 +84,8 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
-      ) : icon ? (
-        <Icon name={icon} size={16} color={textColor} />
+      ) : locked || icon ? (
+        <Icon name={locked ? "lock" : icon!} size={16} color={textColor} />
       ) : null}
       <Txt variant="button" style={{ color: textColor }} numberOfLines={1}>
         {label}
@@ -91,18 +101,28 @@ export function IconButton({
   onPress,
   badge,
   outlined,
+  write,
 }: {
   icon: IconName;
   label: string;
   onPress?: () => void;
   badge?: boolean;
   outlined?: boolean;
+  /** Adds or changes something: greyed offline, and a tap explains why. */
+  write?: boolean;
 }) {
+  const online = useOnline();
+  const locked = !!write && !online;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      accessibilityState={{ disabled: locked }}
+      accessibilityHint={locked ? "Needs a connection" : undefined}
+      onPress={() => {
+        if (write && offlineWriteBlocked(online)) return;
+        onPress?.();
+      }}
       hitSlop={4}
       style={({ pressed }) => [
         styles.icon,
@@ -110,7 +130,7 @@ export function IconButton({
         pressed && { backgroundColor: colors.surfaceSoft },
       ]}
     >
-      <Icon name={icon} size={20} />
+      <Icon name={icon} size={20} color={locked ? colors.mute : colors.ink} />
       {badge ? <View style={styles.dot} /> : null}
     </Pressable>
   );

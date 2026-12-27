@@ -37,9 +37,12 @@ the server, and readable offline without pressing "Download books".
 | Every sync | It asks `replica/changes?since=<cursor>` for the records changed since then, and writes them and the new cursor in one SQLite transaction. |
 | Sync triggers | A live "changed" notice (about 0.3 s after any save; the screens refresh after the sync), each save made on this phone (before the save returns), opening the app, returning to it, reconnecting, and every 60 s. |
 | Checking | After the first download and every 20th sync, a checksum of every row is compared with the server's. A mismatch downloads the books again. |
-| Offline | The first failed request (or the browser's offline event) shows "Offline - view only". Book screens keep reading the phone. They are computed by the same `@repo/core` functions the server uses, so the numbers match. |
-| Back online | The next answer (a probe every 5 s) ends offline mode and starts a sync at once. Saves wait for it ("Updating your books…"). |
-| Sign-out, or a server restore | The copy is wiped. |
+| Offline | The first failed request, or the phone's network state (`expo-network`; the browser's offline event on web), turns the header icon grey (cloud with a line). Book screens keep reading the phone. They are computed by the same `@repo/core` functions the server uses, so the numbers match. |
+| Header icon | Always shown, at the right of every header: green cloud online, grey crossed cloud offline, a spinner while the books update. Tap it for Offline books. Same for every role. |
+| Writing offline | Buttons that add or change entries (`write` on `Button` / `IconButton`, and the "+" tab) look disabled with a lock. A tap shows "You're offline. Connect to add or change entries." and does nothing. A form opened offline (`isFormRoute`) shows that notice instead of the form; a form already open when the connection drops stays, and its save is refused. |
+| Back online | The phone's network state, or the next answer (a probe every 5 s), ends offline mode. The phone syncs its books, then every open screen refetches. A form held offline opens by itself. Saves wait for the sync. |
+| Sign-out | The copy is wiped. |
+| A server restore | The next sync sees another recovery point and downloads the books again. |
 
 ## Consistency
 
@@ -81,6 +84,7 @@ the server, and readable offline without pressing "Download books".
 | SQLite store / web store | `apps/native/src/replica/sqlStore.ts`, `replicaStore.ts`, `replicaStore.web.ts` |
 | Phone reads, save gate (`phoneFirstServices`, `PHONE_READS`), offline services | `apps/native/src/replica/localServices.ts` |
 | Lifecycle, switching and banners | `useReplica.ts`, `DataProvider.tsx`, `OfflineBooksStatus.tsx`, Offline books screen |
+| Online state, header icon, greyed writes, held forms | `useOnline.ts`, `offlineReconnect.ts`, `ConnectionIcon.tsx`, `Button.tsx`, `Screen.tsx`, `isFormRoute` in `navigation.ts` |
 | Forms and lists open only for roles the server lets use them (`CREATE_SCREENS`, `READ_SCREENS`) | `apps/native/app/_layout.tsx` |
 | Saves don't wait for every open screen to refresh before the form closes | `useServiceMutation` in `apps/native/src/data/scopedHooks.ts` |
 
@@ -129,12 +133,74 @@ the server, and readable offline without pressing "Download books".
 | Owner promotes the viewer; the viewer's next save | accepted |
 | Owner demotes them again; their next save | refused at once |
 
+- Phone-sized browser (390 x 844, touch), 3,106 entries, owner and sales
+  staff, every screen online and then offline (2026-12-18):
+
+| Check | Result |
+| --- | --- |
+| Screens opened | 120 online, 120 offline, no page errors, nothing wider than the screen |
+| Time to show a screen (median / 90th percentile) | online 60 / 152 ms, offline 29 / 44 ms |
+| Slowest | Parties online 1.2 s (first list after sign-in), everything else under 0.8 s |
+| App opened again while signed in | 2.7 s to the home screen |
+| Header icon turns grey after the connection drops | 12 ms (sales staff: 9 ms) |
+| New sale, Edit party, Edit entry, Save firm details, "+" tab, offline | toast shown, nothing opened |
+| Forms opened offline | notice shown on every form screen; opens by itself on reconnect |
+| A party added on the server while the phone is offline | on screen 0.2 s after reconnecting, no reload |
+| Found and fixed | the item's stock movements said "You're offline" while online: the read-only guard took `movementPage` for a write (it starts with "move"). Names now match whole verbs. |
+
+- Android emulator (Android 17, production bundle in Expo Go), 3,106 entries,
+  every screen online and then in airplane mode (2026-12-19):
+
+| Check | Result |
+| --- | --- |
+| Screens opened | 127 online, 127 offline, no crashes; 34 forms held offline |
+| Processor use with the app open and idle | 111% before the fixes below, 3% after |
+| Time until a screen is completely still: Parties / Items / Day book | 6.1 / 4.6 / 5.1 s before, 2.7 / 1.5 / 1.5 s after |
+| Same for Sales / Reports / Final accounts | 5.5 / 5.4 / 12.3 s before, 2.7 / 2.4 / 3.6 s after |
+| A party added on the server while the phone is offline | on screen with the green icon 6.6 s after airplane mode goes off, most of it the phone rejoining Wi-Fi |
+| Sales staff | same icon and held forms; offline shows the screens they had opened |
+| PIN set to "Every time" | asked after being away 0.2, 1.5 and 3 s |
+| Sharing an invoice PDF, and a report as PDF, Excel and CSV | share sheet opens with the named file; the PDFs show their content |
+
+Found on Android and fixed:
+
+| Problem | Cause |
+| --- | --- |
+| The installed app never saved the books (only screens already opened worked offline), and signing out didn't wipe them | `expo-sqlite`'s exclusive transactions open a second connection without the SQLCipher key, so every save failed. Saves now run one at a time on the keyed connection. Expo Go doesn't encrypt, so it never showed there. |
+| Books, documents and statements failing on a new phone set up from a backup | the encrypted files can be in the backup, their keys never are. When a new key is made the old files are deleted and the books download again. |
+| All saved books deleted at every start, and downloaded again (web too) | learning the server's recovery point for the first time after a start counted as "the server was restored". The copy now stores its recovery point (`ReplicaMeta.epoch`) and downloads again only when it differs. |
+| A sync asked for while the saved copy was still being read downloaded everything | a sync now waits for the read |
+| The first save of the books held up the app for 4.9 s | rows are saved 100 per call: 0.8 s |
+| Forms and lists froze while 3,000 entries were sorted | on Android every `localeCompare` builds a new language collator. `src/localeCompare.ts` reuses one, with the same order: New estimate went from 16 s to about 5 s in a debuggable build. |
+| Offline files saved empty, and the app then refused to open | `expo-file-system` writes became asynchronous; the calls weren't awaited. A lint rule now refuses that. |
+| Phone busy all the time, screens slow | Every network report from Android (one every few seconds) counted as a reconnect, and open screens recalculated with nothing changed |
+| "Offline" every few seconds on a working network | Android's own internet check was trusted over our server's answers |
+| Blank white app after switching apps quickly | Android could leave the privacy cover's window open |
+| PIN skipped when the app flickered away while returning | the time away was forgotten |
+| Stock summary showed a share of millions of percent | some stock was oversold, so the total value was negative |
+
 ## Before release
 
 The phone app needs a new native build (EAS), because `expo-sqlite` with
 SQLCipher is native code. Expo Go has no SQLCipher. There the key setting is
-ignored, so the file is not encrypted; use a development build to test
-encryption.
+ignored, so the file is not encrypted: **test changes to the phone's database in
+a native build**, not only in Expo Go.
+
+A local Android release build (x86_64, code shrinking on) was installed on the
+emulator on 2026-12-19:
+
+| Check | Result |
+| --- | --- |
+| Started again 3 times online, 3 times in airplane mode | 3,145 entries read from the phone in 0.2 s each time, no new download |
+| Books file | encrypted (random header); 7.2 MB for 3,106 entries |
+| App closed, phone in airplane mode, app opened | window in 2.5 s, the books on screen within 6.8 s (about 2 s of that is the measuring tool) |
+| Every screen, online and in airplane mode | 127 each way, no crashes. The 26 that looked stuck were opened again after the sorting fix, without the debug flag: all open, every form held offline, 2.2 to 4.6 s each including about 2 s for the measuring tool |
+| Day book, stock, final accounts after that | shown from the phone |
+| The keys removed, the old files left in place | files replaced, the books download again, documents and statements open |
+| Sharing an invoice PDF | works |
+
+On Windows the native build needs a short folder: the object file paths go over
+260 characters. Not tested: iPhone, a real phone, the store (arm64) build.
 
 ## Limits
 

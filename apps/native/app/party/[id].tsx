@@ -43,7 +43,7 @@ import { confirmAction } from "@/data/confirm";
 import { callPhone, openWhatsApp, useSendReminder } from "@/data/share";
 import { colors, radius, space } from "@/theme";
 import { useGstMode } from "@/data/gstMode";
-import { usePortalOn } from "@/data/portalServices";
+import { usePortalOn } from "@/data/portalHooks";
 import { useData } from "@/data/DataProvider";
 import { useVoucherPages } from "@/data/pagedQueries";
 import type { ServicePages } from "@/data/scopedHooks";
@@ -64,6 +64,7 @@ export default function PartyScreen() {
           title="Party"
           right={
             <IconButton
+              write
               icon="edit-2"
               label="Edit party"
               onPress={() => router.push(`/party/edit/${id}`)}
@@ -81,12 +82,14 @@ export default function PartyScreen() {
         party.data && isCustomer ? (
           <FooterBar>
             <Button
+              write
               label="Send reminder"
               disabled={party.data.balance <= 0}
               block
               onPress={() => sendReminder(party.data.party.id)}
             />
             <Button
+              write
               label="Receive payment"
               variant="primary"
               block
@@ -101,6 +104,7 @@ export default function PartyScreen() {
         ) : party.data ? (
           <FooterBar>
             <Button
+              write
               label="New purchase"
               block
               onPress={() =>
@@ -111,6 +115,7 @@ export default function PartyScreen() {
               }
             />
             <Button
+              write
               label="Make payment"
               variant="primary"
               block
@@ -310,6 +315,7 @@ function PartyBody({
 
       {refundable > 0 ? (
         <Button
+          write
           label={
             p.type === "customer"
               ? `Refund unused credit (up to ${formatINR(refundable)})`

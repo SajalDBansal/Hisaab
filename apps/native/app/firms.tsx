@@ -128,6 +128,7 @@ export default function FirmsScreen() {
         <AddFirm onCancel={() => setAdding(false)} />
       ) : (
         <Button
+          write
           label={firms.data?.length === 0 ? "Create firm" : "Add another firm"}
           icon="plus"
           onPress={() => setAdding(true)}
@@ -213,6 +214,7 @@ function AddFirm({ onCancel }: { onCancel: () => void }) {
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <Button label="Cancel" onPress={onCancel} />
         <Button
+          write
           label="Create firm"
           variant="primary"
           loading={create.isPending}

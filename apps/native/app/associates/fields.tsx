@@ -135,6 +135,7 @@ function FieldEditor({
         <Txt tone="give">{parsed.error.issues[0]?.message}</Txt>
       ) : null}
       <Button
+        write
         label="Save field"
         icon="check"
         variant="primary"

@@ -17,7 +17,7 @@ export async function saveJsonFile(fileName: string, data: unknown) {
   const file = new File(Paths.cache, `${fileName}.json`);
   if (file.exists) file.delete();
   file.create();
-  file.write(JSON.stringify(data));
+  await file.write(JSON.stringify(data));
   await Sharing.shareAsync(file.uri, {
     mimeType: "application/json",
     UTI: "public.json",
@@ -32,7 +32,7 @@ export async function saveXmlFile(fileName: string, xml: string) {
   const file = new File(Paths.cache, `${fileName}.xml`);
   if (file.exists) file.delete();
   file.create();
-  file.write(xml);
+  await file.write(xml);
   await Sharing.shareAsync(file.uri, {
     mimeType: "application/xml",
     UTI: "public.xml",
@@ -58,10 +58,10 @@ export async function saveReportFile(
   if (file.exists) file.delete();
   if (format === "csv") {
     file.create();
-    file.write(reportCsv(report));
+    await file.write(reportCsv(report));
   } else if (format === "xlsx") {
     file.create();
-    file.write(reportXlsx(report));
+    await file.write(reportXlsx(report));
   } else {
     const landscape = report.sections.some((s) => s.columns.length > 5);
     const pdf = await Print.printToFileAsync({
@@ -74,7 +74,7 @@ export async function saveReportFile(
       if (!pdf.base64)
         throw new Error("Couldn't create the PDF. Please try again.");
       file.create();
-      file.write(pdf.base64, { encoding: "base64" });
+      await file.write(pdf.base64, { encoding: "base64" });
     } finally {
       const temporary = new File(pdf.uri);
       if (temporary.exists) temporary.delete();

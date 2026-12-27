@@ -32,6 +32,7 @@ export default function ExpensesReportScreen() {
           subtitle="Incl. journals and purchase freight"
           right={
             <Button
+              write
               label="Add"
               size="sm"
               icon="plus"

@@ -131,6 +131,7 @@ export default function BomScreen() {
             note="Production uses the item's BOM while it is in use."
           />
           <Button
+            write
             label="Save BOM"
             icon="check"
             variant="primary"

@@ -215,6 +215,7 @@ function Form({ initial }: { initial: InvoiceSettingsView }) {
             {problem ?? "Old vouchers keep their numbers."}
           </Txt>
           <Button
+            write
             label="Save"
             variant="primary"
             onPress={save}

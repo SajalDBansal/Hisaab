@@ -304,6 +304,7 @@ function ForecastForm({ firm }: { firm: Firm }) {
         ) : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Button
+            write
             label={editId ? "Update flow" : "Add expected flow"}
             icon={editId ? "check" : "plus"}
             onPress={addFlow}

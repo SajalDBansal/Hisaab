@@ -44,6 +44,7 @@ export default function JobWorkScreen() {
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
                 <Button
+                  write
                   label="Send"
                   icon="arrow-up-right"
                   variant="primary"
@@ -52,6 +53,7 @@ export default function JobWorkScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
+                  write
                   label="Receive"
                   icon="arrow-down-left"
                   onPress={() => go("receive")}

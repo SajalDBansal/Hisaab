@@ -191,6 +191,7 @@ export default function DocumentScreen() {
                 />
               ) : null}
               <Button
+                write
                 label="Delete document"
                 icon="trash-2"
                 variant="danger"

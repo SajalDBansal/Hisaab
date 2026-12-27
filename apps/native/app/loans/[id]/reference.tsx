@@ -130,6 +130,7 @@ function ReferenceForm({
         <EmptyState title="No eligible repayment journals" />
       )}
       <Button
+        write
         label="Finance journal"
         icon="plus"
         onPress={() => router.push("/journal/financing")}

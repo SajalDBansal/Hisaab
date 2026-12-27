@@ -36,6 +36,7 @@ export default function LoanRegister() {
         <>
           {access.write ? (
             <Button
+              write
               label="Register loan"
               icon="plus"
               variant="primary"

@@ -382,6 +382,7 @@ function FirmImports() {
                     }}
                   />
                   <Button
+                    write
                     label="Confirm import"
                     icon="check"
                     variant="primary"

@@ -186,6 +186,7 @@ function AdjustmentForm() {
       </View>
       <AttachmentPicker {...attachments} />
       <Button
+        write
         label="Post adjustment"
         icon="check"
         variant="primary"

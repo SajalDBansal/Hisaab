@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { formatINR, type Paise } from "@repo/core";
 import { Txt, type TxtProps } from "./Txt";
 
@@ -8,8 +8,16 @@ export function Money({
   decimals = true,
   ...rest
 }: { value: Paise; decimals?: boolean } & Omit<TxtProps, "children">) {
+  // Headline amounts shrink to fit: a phone would break "1,03,61,250.00" mid-number.
+  const fit =
+    Platform.OS !== "web" &&
+    (rest.variant === "title" || rest.variant === "display");
   return (
-    <Txt num {...rest}>
+    <Txt
+      num
+      {...(fit && { numberOfLines: 1, adjustsFontSizeToFit: true })}
+      {...rest}
+    >
       {formatINR(value, { decimals })}
     </Txt>
   );

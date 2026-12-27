@@ -255,6 +255,7 @@ function Statement({ data }: { data: BankStatementView }) {
             >
               {line.status === "open" && line.suggested && line.match ? (
                 <Button
+                  write
                   label="Confirm"
                   icon="check"
                   size="sm"
@@ -271,6 +272,7 @@ function Statement({ data }: { data: BankStatementView }) {
               {line.status === "open" ? (
                 <>
                   <Button
+                    write
                     label={line.suggested ? "Other entry" : "Match"}
                     icon="link"
                     size="sm"
@@ -308,6 +310,7 @@ function Statement({ data }: { data: BankStatementView }) {
                 </>
               ) : line.status === "matched" ? (
                 <Button
+                  write
                   label="Unmatch"
                   icon="x"
                   size="sm"

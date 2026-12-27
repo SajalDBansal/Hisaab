@@ -22,7 +22,7 @@ import {
   useRemoveMailbox,
   useSaveMailbox,
   useTestMail,
-} from "@/data/mailServices";
+} from "@/data/mailHooks";
 import { space } from "@/theme";
 
 /**
@@ -200,6 +200,7 @@ function Form({ saved }: { saved: MailboxView }) {
       </Card>
       {canEdit ? (
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"
@@ -211,6 +212,7 @@ function Form({ saved }: { saved: MailboxView }) {
       {saved.configured && canEdit ? (
         <View style={{ flexDirection: "row", gap: space.sm }}>
           <Button
+            write
             label="Send test email"
             icon="send"
             style={{ flex: 1 }}
@@ -225,6 +227,7 @@ function Form({ saved }: { saved: MailboxView }) {
             }}
           />
           <Button
+            write
             label="Remove"
             icon="trash-2"
             variant="danger"

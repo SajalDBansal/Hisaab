@@ -84,6 +84,7 @@ function Policy({
       </Txt>
       {canEdit ? (
         <Button
+          write
           label="Save"
           icon="check"
           variant="primary"

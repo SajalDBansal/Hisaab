@@ -379,6 +379,23 @@ The items below are the original list; all are now settled above.
 | Packages | Known problems down from 72 to 13. The one rated high is in the API docs page, which production never serves. |
 | Real trials | Not done: [checklist](39-real-trials-checklist.md). |
 
+### Offline and online choices (18 Dec 2026)
+
+- **Offline is view-only.** Buttons that add or change entries stay visible but greyed
+  with a lock; a tap explains instead of opening anything.
+- **One icon** at the right of every header shows the connection (green online, grey
+  offline, a spinner while updating); tap it for details. No "back online" toast.
+- **Sales staff** get the same icon and rule; offline they see the screens they opened.
+
+### Offline and online progress
+
+| Task | Status |
+| ---- | ------ |
+| Connection detection | Done: `expo-network` (browser events on web) plus the request probe. Back online, the books sync and every open screen refetches. |
+| Header icon, greyed writes, held forms | Done: [doc 36](36-books-on-the-phone.md) flow table. 161 buttons and the "+" tab marked. |
+| Phone-sized run, every screen, both modes | Done with 3,106 entries: results in doc 36. One bug found and fixed (stock movements refused online). |
+| Android run, every screen, both modes | Done on an emulator: in Expo Go and as an installed release build. Twelve problems found and fixed, results in doc 36. iPhone not tested. |
+
 ## 7. Step-by-Step Plan
 
 Every new feature must follow the existing engineering rules (doc 03, doc 22):

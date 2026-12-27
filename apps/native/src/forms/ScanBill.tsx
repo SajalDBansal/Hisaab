@@ -242,6 +242,7 @@ export function ScanBill({
             ))}
           {!review.supplier.partyId && review.supplier.name ? (
             <Button
+              write
               label={`Add ${review.supplier.name} as a supplier`}
               icon="user-plus"
               size="sm"

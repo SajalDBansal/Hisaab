@@ -26,11 +26,11 @@ const plainName = (fileName: string) =>
  * The app's cache folder (Paths.cache) is always readable, so the PDF bytes are
  * written there instead of moving the file.
  */
-function writePdf(base64: string, fileName: string): string {
+async function writePdf(base64: string, fileName: string) {
   const file = new File(Paths.cache, plainName(fileName));
   if (file.exists) file.delete();
   file.create();
-  file.write(base64, { encoding: "base64" });
+  await file.write(base64, { encoding: "base64" });
   return file.uri;
 }
 
@@ -38,7 +38,7 @@ function writePdf(base64: string, fileName: string): string {
 export async function sharePdf(html: string, fileName: string, title: string) {
   const pdf = await Print.printToFileAsync({ html, base64: true });
   if (!pdf.base64) throw new Error("Couldn't make the PDF. Please try again.");
-  const uri = writePdf(pdf.base64, fileName);
+  const uri = await writePdf(pdf.base64, fileName);
   if (!(await Sharing.isAvailableAsync())) {
     await Share.share({ url: uri, title });
     return;

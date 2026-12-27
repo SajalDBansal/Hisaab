@@ -48,6 +48,7 @@ export default function InventoryCorrections() {
         <>
           {access.write ? (
             <Button
+              write
               label="New adjustment"
               icon="plus"
               onPress={() => router.push("/inventory/new")}
@@ -74,6 +75,7 @@ export default function InventoryCorrections() {
                         other.inventoryAdjustment?.reversesId === row.id,
                     ) ? (
                       <Button
+                        write
                         label="Reverse"
                         icon="rotate-ccw"
                         onPress={() => {
@@ -98,6 +100,7 @@ export default function InventoryCorrections() {
                 maxLength={300}
               />
               <Button
+                write
                 label="Post reversal"
                 icon="check"
                 variant="primary"

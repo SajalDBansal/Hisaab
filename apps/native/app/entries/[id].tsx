@@ -116,6 +116,7 @@ function Review({ entry }: { entry: PendingEntry }) {
   const footer = editable ? (
     <FooterBar>
       <Button
+        write
         label="Discard"
         icon="trash-2"
         variant="danger"
@@ -124,6 +125,7 @@ function Review({ entry }: { entry: PendingEntry }) {
       />
       <View style={{ flex: 1 }}>
         <Button
+          write
           label={waits ? "Send for approval" : "Save and post"}
           icon={waits ? "send" : "check"}
           variant="primary"
@@ -138,6 +140,7 @@ function Review({ entry }: { entry: PendingEntry }) {
   ) : reviewing ? (
     <FooterBar>
       <Button
+        write
         label="Send back"
         icon="corner-up-left"
         onPress={() =>
@@ -149,6 +152,7 @@ function Review({ entry }: { entry: PendingEntry }) {
       />
       <View style={{ flex: 1 }}>
         <Button
+          write
           label="Approve and post"
           icon="check"
           variant="primary"
@@ -161,6 +165,7 @@ function Review({ entry }: { entry: PendingEntry }) {
   ) : entry.status === "submitted" ? (
     <FooterBar>
       <Button
+        write
         label="Withdraw"
         icon="x"
         block

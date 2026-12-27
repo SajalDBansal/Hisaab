@@ -82,6 +82,7 @@ export default function TeamScreen() {
           right={
             canManage ? (
               <Button
+                write
                 label="Invite"
                 size="sm"
                 icon="user-plus"
@@ -120,6 +121,7 @@ export default function TeamScreen() {
                     {isOnline(m) ? <Badge label="Online" tone="ok" /> : null}
                     {canManage && m.role !== "owner" ? (
                       <Button
+                        write
                         label={m.active ? "Remove" : "Cancel invite"}
                         icon="x"
                         size="sm"

@@ -249,6 +249,7 @@ function LoanForm({
             onPress={() => setPicker("account")}
           />
           <Button
+            write
             label="New account"
             icon="plus"
             onPress={() => router.push("/account/new")}
@@ -439,6 +440,7 @@ function LoanForm({
         </Txt>
       ) : null}
       <Button
+        write
         label="Save loan"
         icon="check"
         variant="primary"

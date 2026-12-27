@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { createReplica, type Replica, type ReplicaState } from "@repo/core";
 import type { Transport } from "@/data/client";
+import { serverRecovery } from "@/data/recoveryEpoch";
 import { replicaStore, replicaSupported } from "./replicaStore";
 
 /** Sync, then say whether the books moved. */
@@ -49,9 +50,11 @@ export function useReplica(options: {
       // Straight to the server: the copy never reads the offline answer cache.
       get: (path) => transport(path, { headers: { "x-firm-id": firmId } }),
       onState: setState,
+      epoch: serverRecovery.current,
     });
     replica.current = current;
-    const sync = () => void syncAndTell(current, onSynced.current).catch(() => undefined);
+    const sync = () =>
+      void syncAndTell(current, onSynced.current).catch(() => undefined);
     void current
       .open()
       .then(sync)
@@ -73,7 +76,8 @@ export function useReplica(options: {
     books: () => replica.current?.books() ?? null,
     sync: () => {
       const current = replica.current;
-      if (current) void syncAndTell(current, onSynced.current).catch(() => undefined);
+      if (current)
+        void syncAndTell(current, onSynced.current).catch(() => undefined);
     },
     /**
      * Resolves once the phone holds the latest books (rejects if it can't

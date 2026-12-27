@@ -1,6 +1,7 @@
-import { router } from "expo-router";
-import { useRef } from "react";
-import { backOrReplace } from "@/navigation";
+import { router, usePathname } from "expo-router";
+import { useRef, useState } from "react";
+import { backOrReplace, isFormRoute } from "@/navigation";
+import { OFFLINE_WRITE, useOnline } from "@/data/useOnline";
 import {
   Pressable,
   RefreshControl,
@@ -18,7 +19,8 @@ import { useNotices } from "@/data/queries";
 import { OfflineBooksStatus } from "@/offline/OfflineBooksStatus";
 
 import { colors, space } from "@/theme";
-import { IconButton } from "./Button";
+import { Button, IconButton } from "./Button";
+import { ConnectionIcon } from "./ConnectionIcon";
 import { Icon } from "./Icon";
 import { KeyboardSpace } from "./KeyboardSpace";
 import { Txt } from "./Txt";
@@ -55,6 +57,28 @@ export function Screen({
   onEndReached?: () => void;
 }) {
   const viewport = useRef(0);
+  const online = useOnline();
+  const path = usePathname();
+  // Only a form opened offline is held back; one already open keeps what was typed.
+  const [openedOffline] = useState(!online);
+  const held = !online && openedOffline && isFormRoute(path);
+  if (held)
+    return (
+      <SafeAreaView edges={["top"]} style={styles.page}>
+        {header}
+        <View style={styles.held}>
+          <Icon name="cloud-off" size={36} color={colors.mute} />
+          <Txt variant="heading" style={{ textAlign: "center" }}>
+            {OFFLINE_WRITE}
+          </Txt>
+          <Txt tone="body" style={{ textAlign: "center" }}>
+            Your books stay readable. This opens by itself when the connection
+            is back.
+          </Txt>
+          <Button label="Go back" onPress={() => backOrReplace(router)} />
+        </View>
+      </SafeAreaView>
+    );
   const nearEnd = (contentHeight: number, offset: number) =>
     contentHeight - (offset + viewport.current) < END_DISTANCE;
   return (
@@ -135,6 +159,7 @@ export function Header({
         ) : null}
       </View>
       {right}
+      <ConnectionIcon />
     </View>
   );
 }
@@ -155,6 +180,7 @@ export function TabTitle({
         {title}
       </Txt>
       {right}
+      <ConnectionIcon />
     </View>
   );
 }
@@ -210,6 +236,7 @@ export function FirmBar({
           FY {fyLabel} · {city}
         </Txt>
       </Pressable>
+      <ConnectionIcon />
       <IconButton
         icon="search"
         label={"Search"}
@@ -228,6 +255,13 @@ export function FirmBar({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: space.lg, paddingBottom: space.xxl * 3, gap: space.xl },
+  held: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.md,
+    padding: space.xl,
+  },
   header: {
     minHeight: 60,
     paddingHorizontal: space.sm,

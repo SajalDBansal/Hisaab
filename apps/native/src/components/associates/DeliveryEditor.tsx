@@ -53,6 +53,7 @@ export function DeliveryEditor({
         maxLength={500}
       />
       <Button
+        write
         label="Save status"
         icon="check"
         variant="primary"

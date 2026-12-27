@@ -131,6 +131,8 @@ export interface ReplicaMeta {
   syncedAt: string;
   /** The cursor at which the checksum last matched the server's. */
   verifiedSeq?: number;
+  /** The server's recovery point the books came from; a restored server has another. */
+  epoch?: string;
 }
 
 /** Where the copy lives: SQLite on phones, an encrypted store on the web, memory in tests. */
@@ -221,6 +223,8 @@ export function createReplica(options: {
   get: (path: string) => Promise<unknown>;
   onState?: (state: ReplicaState) => void;
   now?: () => Date;
+  /** The server's recovery point, as of its last answer. */
+  epoch?: () => string | undefined;
 }) {
   const { firmId, store, get } = options;
   const storeKey = options.storeKey ?? firmId;
@@ -238,6 +242,7 @@ export function createReplica(options: {
     rows: 0,
     ready: false,
   };
+  let opening: Promise<unknown> = Promise.resolve();
   let running: Promise<void> | null = null;
   let again = false;
   let syncs = 0;
@@ -255,9 +260,17 @@ export function createReplica(options: {
     tables,
     syncedAt: now().toISOString(),
     verifiedSeq: meta?.verifiedSeq,
+    epoch: options.epoch?.(),
   });
 
-  async function open() {
+  /** Read the saved copy. A sync asked for meanwhile waits for it, or it would download everything. */
+  function open(): Promise<boolean> {
+    const work = load();
+    opening = work.catch(() => undefined);
+    return work;
+  }
+
+  async function load() {
     set({ phase: "loading" });
     const saved = await store.read(storeKey);
     for (const kind of REPLICA_KINDS) rows[kind].clear();
@@ -274,6 +287,7 @@ export function createReplica(options: {
   async function download() {
     set({ phase: "downloading", progress: 0 });
     const head = (await get("/v1/replica/head")) as ReplicaHead;
+    const epoch = options.epoch?.();
     const total = Math.max(
       1,
       head.counts.parties + head.counts.items + head.counts.vouchers,
@@ -306,6 +320,7 @@ export function createReplica(options: {
     const next: ReplicaMeta = {
       ...metaWith(head.seq, head.tables),
       verifiedSeq: undefined,
+      epoch,
     };
     await store.write(storeKey, {
       meta: next,
@@ -326,7 +341,8 @@ export function createReplica(options: {
       const page = (await get(
         `/v1/replica/changes?since=${meta.seq}`,
       )) as ReplicaChanges;
-      if (page.reset) {
+      // A restored server can reuse cursor numbers for other books.
+      if (page.reset || meta.epoch !== options.epoch?.()) {
         meta = null;
         return download();
       }
@@ -377,6 +393,7 @@ export function createReplica(options: {
   }
 
   async function run() {
+    await opening;
     try {
       if (!meta) await download();
       else {

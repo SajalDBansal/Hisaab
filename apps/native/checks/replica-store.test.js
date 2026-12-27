@@ -16,10 +16,10 @@ function bunConnection(db) {
     async getAllAsync(source, ...params) {
       return db.query(source).all(...params);
     },
-    async withExclusiveTransactionAsync(task) {
-      db.exec("BEGIN EXCLUSIVE");
+    async withTransactionAsync(task) {
+      db.exec("BEGIN");
       try {
-        await task(conn);
+        await task();
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
@@ -195,6 +195,35 @@ test("the phone keeps the books in SQLite and syncs only what changed", async ()
   );
 });
 
+test("a restart keeps the books; a restored server makes them download again", async () => {
+  const file = new Database(":memory:");
+  const store = sqlReplicaStore(async () => bunConnection(file));
+  const server = fakeServer();
+  for (let i = 0; i < 250; i++) server.change(`q${i}`, party(`q${i}`, `Q${i}`));
+  let epoch = "one";
+  const start = async () => {
+    const asked = [];
+    const phone = createReplica({
+      firmId: "f",
+      storeKey: "u:f",
+      store,
+      get: (path) => (asked.push(path), server.get(path)),
+      epoch: () => epoch,
+    });
+    // A sync can be asked for before the saved copy is read.
+    await Promise.all([phone.open(), phone.sync()]);
+    assert.equal(phone.books().parties.length, server.parties.size);
+    return asked.some((path) => path.startsWith("/v1/replica/rows"));
+  };
+  assert.equal(await start(), true);
+  assert.equal(await start(), false);
+  // Same cursor, other books: only the recovery point tells them apart.
+  server.parties.delete("p1");
+  epoch = "two";
+  assert.equal(await start(), true);
+  assert.equal(await start(), false);
+});
+
 test("a failed write leaves the saved books and cursor as they were", async () => {
   const file = new Database(":memory:");
   const store = sqlReplicaStore(async () => bunConnection(file));
@@ -223,6 +252,28 @@ test("a failed write leaves the saved books and cursor as they were", async () =
   );
   await store.clear();
   assert.equal((await store.read("u:f")).meta, null);
+});
+
+test("saves, reads and sign-out's wipe started together run one after another", async () => {
+  const store = sqlReplicaStore(async () =>
+    bunConnection(new Database(":memory:")),
+  );
+  const batch = (id) => ({
+    meta: { id },
+    upserts: ["1", "2"].map((n) => ({ kind: "party", id: id + n, json: "{}" })),
+    removes: [],
+  });
+  // Two transactions at once on one connection would throw, or mix their rows.
+  const [, , between, , after] = await Promise.all([
+    store.write("u:f", batch("a")),
+    store.write("u:f", batch("b")),
+    store.read("u:f"),
+    store.clear(),
+    store.read("u:f"),
+  ]);
+  assert.equal(between.rows.length, 4);
+  assert.deepEqual(between.meta, { id: "b" });
+  assert.deepEqual(after, { meta: null, rows: [] });
 });
 
 test("offline, reads come from the phone's books and every save is refused", async () => {
@@ -254,6 +305,9 @@ test("offline, reads come from the phone's books and every save is refused", asy
       services.voucherService.cancel("v", "r"),
       /need to be online/,
     );
+    // Reads whose names start like a write verb still read.
+    const moves = await services.itemService.movementPage("none", {});
+    assert.deepEqual(moves.items, []);
     await assert.rejects(
       services.bookControlService.get(),
       /needs a connection/,
@@ -264,9 +318,8 @@ test("offline, reads come from the phone's books and every save is refused", asy
 });
 
 test("online, book screens read the phone; saves wait for the gate and the phone catches up before they return", async () => {
-  const { phoneFirstServices } = await import(
-    "../src/replica/localServices.ts"
-  );
+  const { phoneFirstServices } =
+    await import("../src/replica/localServices.ts");
   const server = fakeServer();
   const phone = createReplica({
     firmId: "f",
@@ -300,7 +353,15 @@ test("online, book screens read the phone; saves wait for the gate and the phone
     documentService: { list: async () => "from the server" },
   };
   try {
-    const services = phoneFirstServices(remote, "owner", gate);
+    const services = phoneFirstServices(remote, "owner", gate, () =>
+      phone.books(),
+    );
+    // Worked out once, until the books change.
+    assert.equal(
+      await services.partyService.list("customer"),
+      await services.partyService.list("customer"),
+    );
+    assert.deepEqual(await services.partyService.list("supplier"), []);
     const names = async () =>
       (await services.partyService.list("customer"))
         .map((r) => r.party.name)

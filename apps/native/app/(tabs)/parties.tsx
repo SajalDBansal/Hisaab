@@ -50,6 +50,7 @@ export default function PartiesScreen() {
           title="Parties"
           right={
             <Button
+              write
               label="Add party"
               size="sm"
               icon="plus"
@@ -180,9 +181,9 @@ function PartyList({
               title={r.party.name}
               subtitle={
                 <Txt variant="small" tone="body" numberOfLines={1}>
-                  {r.party.gstin || !gst.on
-                    ? r.party.phone
-                    : `Unregistered · ${r.party.phone}`}
+                  {[!r.party.gstin && gst.on && "Unregistered", r.party.phone]
+                    .filter(Boolean)
+                    .join(" · ")}
                   {r.overdueAmount > 0 ? (
                     <Txt
                       variant="small"

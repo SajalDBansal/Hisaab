@@ -90,6 +90,7 @@ function Profile({ detail }: { detail: AssociateDetail }) {
     <View style={{ gap: space.lg }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         <Button
+          write
           label="Edit profile"
           icon="edit-2"
           onPress={() =>
@@ -101,6 +102,7 @@ function Profile({ detail }: { detail: AssociateDetail }) {
         />
         {associate.commission ? (
           <Button
+            write
             label="Record payout"
             icon="credit-card"
             onPress={() =>
@@ -226,6 +228,7 @@ function Profile({ detail }: { detail: AssociateDetail }) {
                       />
                     ) : d.active ? (
                       <Button
+                        write
                         label="Update status"
                         icon="edit-2"
                         onPress={() => setEditingDelivery(d.id)}
@@ -257,6 +260,7 @@ function Profile({ detail }: { detail: AssociateDetail }) {
                       />
                     ) : !p.reversedOn ? (
                       <Button
+                        write
                         label="Reverse payout"
                         icon="rotate-ccw"
                         onPress={() => setReversing(p.id)}

@@ -156,6 +156,7 @@ function Form({ firm }: { firm: FirmWithYear }) {
             State: {firm.state} ({firm.stateCode})
           </Txt>
           <Button
+            write
             label="Save"
             variant="primary"
             onPress={save}

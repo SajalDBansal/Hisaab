@@ -1,13 +1,33 @@
-/** Browsers signal connectivity immediately; native foreground retries remain in DataProvider. */
+import { addNetworkStateListener } from "expo-network";
+
+/**
+ * The phone or browser reports a connection again (Wi-Fi or mobile data back).
+ * Android also reports every few seconds that nothing changed (signal strength),
+ * so only a better connection counts: one at all, or one it has checked.
+ */
 export function subscribeOfflineReconnect(listener: () => void) {
-  // React Native also exposes window, but without DOM event methods.
-  if (
-    typeof window === "undefined" ||
-    typeof window.addEventListener !== "function" ||
-    typeof window.removeEventListener !== "function"
-  )
-    return () => {};
-  const target = window;
-  target.addEventListener("online", listener);
-  return () => target.removeEventListener("online", listener);
+  let was = 0;
+  const sub = addNetworkStateListener((state) => {
+    const is =
+      state.isConnected === false
+        ? 0
+        : state.isInternetReachable === false
+          ? 1
+          : 2;
+    if (is > was) listener();
+    was = is;
+  });
+  return () => sub.remove();
+}
+
+/**
+ * The phone or browser reports the connection gone, before any request fails.
+ * Only no network at all counts: Android also says "internet not reachable"
+ * while it checks a network, or where it can't check, and our server still answers.
+ */
+export function subscribeConnectionLost(listener: () => void) {
+  const sub = addNetworkStateListener((state) => {
+    if (state.isConnected === false) listener();
+  });
+  return () => sub.remove();
 }

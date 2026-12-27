@@ -38,7 +38,10 @@ import {
   offlineLeaseActive,
 } from "./offlineAccess";
 import { createOfflineBooks, type OfflineBooks } from "./offlineBooks";
-import { subscribeOfflineReconnect } from "./offlineReconnect";
+import {
+  subscribeConnectionLost,
+  subscribeOfflineReconnect,
+} from "./offlineReconnect";
 import { createAttachmentDrafts } from "./attachmentDrafts";
 import { attachmentStorage } from "./attachmentStorage";
 import type { Transport } from "./client";
@@ -52,7 +55,7 @@ import { useLiveUpdates } from "./useLiveUpdates";
 import { useReplica } from "@/replica/useReplica";
 import { phoneFirstServices, type SaveGate } from "@/replica/localServices";
 import { OfflineWriteError } from "./offlineOperation";
-import { replicaStore } from "@/replica/replicaStore";
+import { OnlineContext } from "./useOnline";
 
 interface DataState {
   userId: string;
@@ -67,6 +70,8 @@ interface DataState {
   offlineMode: boolean;
   /** Back online, bringing the phone's books up to date; saves wait for it. */
   catchingUp: boolean;
+  /** False while the server can't be reached (any role). Always true in demo books. */
+  online: boolean;
   /** Bring the phone's books up to date (after a save, before refreshing). */
   syncBooks(): Promise<void>;
   loading: boolean;
@@ -134,8 +139,8 @@ function UserData({
   useEffect(
     () =>
       serverRecovery.subscribe(() => {
-        // Restored server books: the phone downloads them again.
-        void replicaStore.clear().catch(() => undefined);
+        // Also runs when the app starts and first learns the recovery point. The
+        // saved books know theirs, and download again only if it differs.
         cache.removeQueries({ queryKey: ["books", userId] });
         void cache.invalidateQueries({ queryKey: ["firm-selection", userId] });
       }),
@@ -279,10 +284,14 @@ function UserData({
 
   const lostRef = useRef(connectionLost);
   useEffect(() => {
-    if (lostRef.current && !connectionLost && replicaRole) {
-      caughtUp.current = false;
-      setCatchingUp(true);
-      replica.sync();
+    if (lostRef.current && !connectionLost) {
+      if (replicaRole) {
+        caughtUp.current = false;
+        setCatchingUp(true);
+        replica.sync();
+      }
+      // Back online: every open screen asks again, so nothing shows stale.
+      void cache.invalidateQueries({ refetchType: "active" });
     }
     lostRef.current = connectionLost;
   }, [connectionLost, replicaRole]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -314,17 +323,14 @@ function UserData({
       new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
     ]).catch(() => undefined);
 
-  // Browsers say at once when the network goes; phones find out on the next request.
-  useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      typeof window.addEventListener !== "function"
-    )
-      return;
-    const lost = () => setConnectionLost(true);
-    window.addEventListener("offline", lost);
-    return () => window.removeEventListener("offline", lost);
-  }, []);
+  // The phone or browser says at once when the network goes.
+  useEffect(
+    () =>
+      REQUIRE_LOGIN
+        ? subscribeConnectionLost(() => setConnectionLost(true))
+        : undefined,
+    [],
+  );
   // While cut off, ask the server now and then; the first answer ends offline mode.
   useEffect(() => {
     if (!connectionLost) return;
@@ -478,7 +484,7 @@ function UserData({
     const server = remoteServices(transport, firmId, uploadDocumentFile);
     const remote =
       phoneReads && role
-        ? phoneFirstServices(server, role, gate.current)
+        ? phoneFirstServices(server, role, gate.current, () => replica.books())
         : server;
     const switchTo = async (id: string) => {
       // Verify access before changing the visible firm or persisting the selection.
@@ -520,36 +526,41 @@ function UserData({
         },
       },
     };
-  }, [transport, firmId, userId, cache, phoneReads, role]);
+    // replica.books reads the hook's current replica when called.
+  }, [transport, firmId, userId, cache, phoneReads, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const online = !REQUIRE_LOGIN || !connectionLost;
   return (
-    <DataContext.Provider
-      value={{
-        userId,
-        firmId,
-        role,
-        accessKey,
-        services,
-        offline,
-        replica: replica.state,
-        offlineMode,
-        catchingUp: catchingUp && !connectionLost,
-        syncBooks: replicaRole
-          ? () => replica.syncNow()
-          : async () => undefined,
-        loading: REQUIRE_LOGIN && enabled && firms.isPending,
-        error: REQUIRE_LOGIN ? firms.error : null,
-        retry: () => {
-          void firms.refetch();
-        },
-        twoFactorBlocked,
-      }}
-    >
-      {/* Other firms can change without discarding this firm's open draft. */}
-      <Fragment key={`${firmId ?? "no-firm"}:${role ?? "no-role"}`}>
-        {children}
-      </Fragment>
-    </DataContext.Provider>
+    <OnlineContext.Provider value={online}>
+      <DataContext.Provider
+        value={{
+          userId,
+          firmId,
+          role,
+          accessKey,
+          services,
+          offline,
+          replica: replica.state,
+          offlineMode,
+          catchingUp: catchingUp && !connectionLost,
+          online,
+          syncBooks: replicaRole
+            ? () => replica.syncNow()
+            : async () => undefined,
+          loading: REQUIRE_LOGIN && enabled && firms.isPending,
+          error: REQUIRE_LOGIN ? firms.error : null,
+          retry: () => {
+            void firms.refetch();
+          },
+          twoFactorBlocked,
+        }}
+      >
+        {/* Other firms can change without discarding this firm's open draft. */}
+        <Fragment key={`${firmId ?? "no-firm"}:${role ?? "no-role"}`}>
+          {children}
+        </Fragment>
+      </DataContext.Provider>
+    </OnlineContext.Provider>
   );
 }
 
